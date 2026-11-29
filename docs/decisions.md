@@ -1113,6 +1113,24 @@ GARDEN-02)이 `findByRegion_Code(...).stream().findFirst()`로 그 지역의 오
 
 ---
 
+### ADR-066 · 정원 배치는 해금 순서 기준 자동 배치다. 꾸미기는 2차
+
+`positionX`/`positionY`가 `null`이면, 앱이 정해둔 자리(슬롯)에 `GET /garden` 응답의
+`objects` 배열 순서대로 자동 배치합니다. 그 순서는 이미 해금한 순(`unlockedAt` 오름차순,
+`UserGardenObjectRepository.findByUser_IdOrderByUnlockedAtAsc`)이라 추가 계산이 필요
+없습니다. 사용자가 직접 자리를 옮기는 "꾸미기" 기능은 2차 범위입니다.
+
+**이유** — 이건 원래 디자인에서만 정해져 있던 내용이라, 앱 개발자가 명세만 보고는
+"`positionX`/`positionY`가 둘 다 `null`인데 그럼 뭘 어디에 그려야 하나"를 알 수 없었습니다.
+`UserGardenObject.moveTo()`(자리 옮기기)와 그 값을 설정할 오퍼레이션이 코드에 이미
+준비는 돼 있지만, 2차 범위라 지금은 호출하는 곳이 없습니다 — 그래서 "일단은 null이면
+자동 배치"라는 1차 범위의 계약을 명시적으로 남깁니다.
+
+**영향** — GARDEN-01 / `Garden`·`UserGardenObject` 스키마에 설명 보강 /
+`UserGardenObject.moveTo()`(2차 범위로 보류, 지금은 호출되지 않음)
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.

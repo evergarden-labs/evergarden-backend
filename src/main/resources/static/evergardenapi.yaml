@@ -5238,6 +5238,10 @@ components:
       properties:
         objects:
           type: array
+          description: |
+            해금한 순서(오래된 순)로 정렬돼 있습니다. `positionX`/`positionY`가 `null`인
+            동안은(지금 항상 그렇습니다) 이 순서 그대로 정해진 자리에 자동 배치하면
+            됩니다(ADR-066).
           items: { $ref: '#/components/schemas/UserGardenObject' }
         unlockedCount: { type: integer, description: 해금한 오브젝트 수 }
         totalCount: { type: integer, description: 도감 전체 오브젝트 수 }
@@ -5249,8 +5253,13 @@ components:
         userGardenObjectId: { type: integer, format: int64 }
         gardenObject: { $ref: '#/components/schemas/GardenObject' }
         stage: { type: integer, minimum: 1, description: 현재 성장 단계 }
-        positionX: { type: [integer, 'null'], description: 정원 안 배치 좌표 }
-        positionY: { type: [integer, 'null'] }
+        positionX:
+          type: [integer, 'null']
+          description: |
+            정원 안 배치 좌표. 지금은 항상 `null`입니다 — 자리를 직접 정하는 "꾸미기"
+            기능은 2차 범위입니다(ADR-066). `null`이면 앱이 `Garden.objects` 배열
+            순서(이미 해금한 순서) 그대로 정해둔 자리에 자동 배치해야 합니다.
+        positionY: { type: [integer, 'null'], description: positionX와 같은 규칙입니다(ADR-066) }
         unlockedAt: { type: string, format: date-time }
         lastGrownAt: { type: [string, 'null'], format: date-time }
 
