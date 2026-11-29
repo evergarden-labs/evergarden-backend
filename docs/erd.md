@@ -142,8 +142,8 @@
 | `user_id` | BIGINT | FK | N | → users |
 | `garden_object_id` | BIGINT | FK | N | → garden_objects |
 | `stage` | SMALLINT |  | N | 현재 성장 단계. 기본값 1 |
-| `position_x` | SMALLINT |  | Y | 정원 안 배치 좌표 |
-| `position_y` | SMALLINT |  | Y |  |
+| `position_x` | SMALLINT |  | Y | 정원 안 배치 좌표. null이면 해금 순서대로 자동 배치, 꾸미기는 2차 (ADR-066) |
+| `position_y` | SMALLINT |  | Y | position_x와 같은 규칙 (ADR-066) |
 | `unlocked_at` | TIMESTAMPTZ |  | N |  |
 | `last_grown_at` | TIMESTAMPTZ |  | Y | 7일 쿨다운 판정 기준 (ADR-018) |
 | `(user_id, garden_object_id)` | — | UK |  | 같은 식물 두 번 해금 불가 |

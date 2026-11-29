@@ -81,7 +81,7 @@ public class Region {
      * <p>지역 전용 정원 오브젝트는 시/도 17개 기준으로 설계돼 있는데, 방문 인증은
      * 콘텐츠랩이 준 가장 가까운 관광지의 지역코드를 그대로 쓰다 보니 시군구로 판정되는
      * 경우가 훨씬 많다({@link com.evergarden.evergardenbackend.map.service.RegionDeterminationService}).
-     * 둘을 그대로 매칭하면 시/도에 등록된 오브젝트가 영영 안 뽑힌다 — 보상 판정 쪾에서만
+     * 둘을 그대로 매칭하면 시/도에 등록된 오브젝트가 영영 안 뽑힌다 — 보상 판정 쪽에서만
      * 이 메서드로 시/도까지 올려서 찾아야 한다.
      */
     public Region sido() {
