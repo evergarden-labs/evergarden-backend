@@ -61,6 +61,8 @@ class RegionVisitIntegrationTest extends IntegrationTest {
 
     String accessToken;
     User user;
+    Region seoul;
+    Region busan;
     Region jongno;
     Region jung;
 
@@ -69,16 +71,23 @@ class RegionVisitIntegrationTest extends IntegrationTest {
         user = userRepository.save(User.builder().nickname("테스터").build());
         accessToken = tokenProvider.issueAccessToken(user.getId(), Role.USER);
 
-        Region seoul = regionRepository.save(Region.builder()
+        seoul = regionRepository.save(Region.builder()
                 .code("11").level(RegionLevel.SIDO).name("서울특별시")
                 .centerLat(new BigDecimal("37.5665")).centerLng(new BigDecimal("126.9780"))
+                .syncedAt(LocalDateTime.now()).build());
+        busan = regionRepository.save(Region.builder()
+                .code("26").level(RegionLevel.SIDO).name("부산광역시")
+                .centerLat(new BigDecimal("35.1796")).centerLng(new BigDecimal("129.0756"))
                 .syncedAt(LocalDateTime.now()).build());
         jongno = regionRepository.save(Region.builder()
                 .code("110").parent(seoul).level(RegionLevel.SIGUNGU).name("종로구")
                 .centerLat(new BigDecimal("37.5729")).centerLng(new BigDecimal("126.9794"))
                 .syncedAt(LocalDateTime.now()).build());
+        // 서울 소속 시군구 두 곳이 아니라, 시/도 자체가 다른 지역이어야 정원 오브젝트가
+        // 독립적으로 생긴다(ADR-065) — 오브젝트는 시/도 단위로 매칭되므로, 같은 서울
+        // 안의 종로구·중구였다면 같은 오브젝트를 공유하게 된다.
         jung = regionRepository.save(Region.builder()
-                .code("140").parent(seoul).level(RegionLevel.SIGUNGU).name("중구")
+                .code("140").parent(busan).level(RegionLevel.SIGUNGU).name("중구")
                 .centerLat(new BigDecimal("37.5641")).centerLng(new BigDecimal("126.9979"))
                 .syncedAt(LocalDateTime.now()).build());
     }
@@ -97,7 +106,7 @@ class RegionVisitIntegrationTest extends IntegrationTest {
     @DisplayName("처음 인증→해금→같은 지역 재인증 쿨다운→정원·지도에 반영된다")
     void 인증부터_정원반영까지_전체흐름() throws Exception {
         GardenObject tree = gardenObjectRepository.save(GardenObject.builder()
-                .region(jongno).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(seoul).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         givenNearby("110");
 
         MvcResult first = mvc.perform(post("/region-visits")
@@ -153,9 +162,9 @@ class RegionVisitIntegrationTest extends IntegrationTest {
     @DisplayName("서로 다른 지역을 인증하면 각 지역 오브젝트가 독립적으로 해금·관리된다")
     void 서로다른지역_독립적으로_해금() throws Exception {
         GardenObject jongnoTree = gardenObjectRepository.save(GardenObject.builder()
-                .region(jongno).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(seoul).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         GardenObject jungTree = gardenObjectRepository.save(GardenObject.builder()
-                .region(jung).name("중구 소나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(busan).name("중구 소나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         givenNearby("110");
         givenNearbyAt(new BigDecimal("37.5641"), new BigDecimal("126.9979"), "140");
 

@@ -204,7 +204,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("판정된 지역코드가 요청의 regionCode와 다르면 LOCATION_MISMATCH")
     void 인증_지역코드불일치() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         given(regionDeterminationService.determine(BigDecimal.valueOf(37.5), BigDecimal.valueOf(127.0)))
                 .willReturn(jongno);
 
@@ -217,12 +218,13 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("그 지역에 지정된 오브젝트가 없으면 NONE — reward는 null이고 방문 기록만 남는다")
     void 인증_오브젝트없음() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         given(regionDeterminationService.determine(BigDecimal.valueOf(37.5), BigDecimal.valueOf(127.0)))
                 .willReturn(jongno);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user(USER_ID));
         given(regionVisitRepository.existsByUser_IdAndRegion_Code(USER_ID, "110")).willReturn(false);
-        given(gardenObjectRepository.findByRegion_Code("110")).willReturn(List.of());
+        given(gardenObjectRepository.findByRegion_Code("11")).willReturn(List.of());
         given(regionVisitRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
         RegionVisitResult result = service.verify(USER_ID, request(37.5, 127.0, 50.0, null));
@@ -236,7 +238,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("처음 해금이면 UNLOCKED — tryInsertUnlock()으로 새로 만든다")
     void 인증_처음해금() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         User user = user(USER_ID);
         GardenObject tree = gardenObject(1L, (short) 3);
         UserGardenObject unlocked = UserGardenObject.builder()
@@ -245,7 +248,7 @@ class RegionVisitServiceTest {
                 .willReturn(jongno);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(regionVisitRepository.existsByUser_IdAndRegion_Code(USER_ID, "110")).willReturn(true);
-        given(gardenObjectRepository.findByRegion_Code("110")).willReturn(List.of(tree));
+        given(gardenObjectRepository.findByRegion_Code("11")).willReturn(List.of(tree));
         given(userGardenObjectRepository.findByUser_IdAndGardenObject_Id(USER_ID, 1L))
                 .willReturn(Optional.empty(), Optional.of(unlocked));
         given(userGardenObjectRepository.tryInsertUnlock(eq(USER_ID), eq(1L), any())).willReturn(1);
@@ -263,7 +266,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("동시에 다른 요청이 먼저 해금했으면(tryInsertUnlock == 0) 다시 읽어서 성장 판정으로 이어간다")
     void 인증_처음해금_경합에서짐() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         User user = user(USER_ID);
         GardenObject tree = gardenObject(1L, (short) 3);
         UserGardenObject wonByOther = UserGardenObject.builder()
@@ -272,7 +276,7 @@ class RegionVisitServiceTest {
                 .willReturn(jongno);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(regionVisitRepository.existsByUser_IdAndRegion_Code(USER_ID, "110")).willReturn(true);
-        given(gardenObjectRepository.findByRegion_Code("110")).willReturn(List.of(tree));
+        given(gardenObjectRepository.findByRegion_Code("11")).willReturn(List.of(tree));
         given(userGardenObjectRepository.findByUser_IdAndGardenObject_Id(USER_ID, 1L))
                 .willReturn(Optional.empty(), Optional.of(wonByOther));
         given(userGardenObjectRepository.tryInsertUnlock(eq(USER_ID), eq(1L), any())).willReturn(0);
@@ -289,7 +293,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("쿨다운이 지났으면 GROWN — 단계가 하나 올라간다")
     void 인증_성장() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         User user = user(USER_ID);
         GardenObject tree = gardenObject(1L, (short) 3);
         UserGardenObject existing = UserGardenObject.builder()
@@ -300,7 +305,7 @@ class RegionVisitServiceTest {
                 .willReturn(jongno);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(regionVisitRepository.existsByUser_IdAndRegion_Code(USER_ID, "110")).willReturn(true);
-        given(gardenObjectRepository.findByRegion_Code("110")).willReturn(List.of(tree));
+        given(gardenObjectRepository.findByRegion_Code("11")).willReturn(List.of(tree));
         given(userGardenObjectRepository.findByUser_IdAndGardenObject_Id(USER_ID, 1L))
                 .willReturn(Optional.of(existing));
         given(userGardenObjectRepository.tryGrow(eq(USER_ID), eq(1L), any(), any())).willReturn(1);
@@ -316,7 +321,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("같은 순간 다른 요청이 먼저 키웠으면(version 불일치) 다시 읽어서 COOLDOWN으로 처리한다")
     void 인증_성장_버전충돌() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         User user = user(USER_ID);
         GardenObject tree = gardenObject(1L, (short) 3);
         UserGardenObject beforeGrowth = UserGardenObject.builder()
@@ -331,7 +337,7 @@ class RegionVisitServiceTest {
                 .willReturn(jongno);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(regionVisitRepository.existsByUser_IdAndRegion_Code(USER_ID, "110")).willReturn(true);
-        given(gardenObjectRepository.findByRegion_Code("110")).willReturn(List.of(tree));
+        given(gardenObjectRepository.findByRegion_Code("11")).willReturn(List.of(tree));
         given(userGardenObjectRepository.findByUser_IdAndGardenObject_Id(USER_ID, 1L))
                 .willReturn(Optional.of(beforeGrowth));
         given(userGardenObjectRepository.tryGrow(eq(USER_ID), eq(1L), any(), any())).willReturn(0);
@@ -348,7 +354,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("7일 안에 재인증이면 COOLDOWN — 방문 기록은 남지만 안 자란다")
     void 인증_쿨다운() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         User user = user(USER_ID);
         GardenObject tree = gardenObject(1L, (short) 3);
         UserGardenObject existing = UserGardenObject.builder()
@@ -359,7 +366,7 @@ class RegionVisitServiceTest {
                 .willReturn(jongno);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(regionVisitRepository.existsByUser_IdAndRegion_Code(USER_ID, "110")).willReturn(true);
-        given(gardenObjectRepository.findByRegion_Code("110")).willReturn(List.of(tree));
+        given(gardenObjectRepository.findByRegion_Code("11")).willReturn(List.of(tree));
         given(userGardenObjectRepository.findByUser_IdAndGardenObject_Id(USER_ID, 1L))
                 .willReturn(Optional.of(existing));
         ArgumentCaptor<RegionVisit> captor = ArgumentCaptor.forClass(RegionVisit.class);
@@ -400,7 +407,8 @@ class RegionVisitServiceTest {
     @Test
     @DisplayName("정상 조회는 저장된 스냅샷을 그대로 돌려준다")
     void 보상조회_정상() {
-        Region jongno = region("110", RegionLevel.SIGUNGU, null);
+        Region seoul = region("11", RegionLevel.SIDO, null);
+        Region jongno = region("110", RegionLevel.SIGUNGU, seoul);
         GardenObject tree = gardenObject(1L, (short) 3);
         RegionVisit visit = RegionVisit.builder()
                 .user(user(USER_ID)).region(jongno)

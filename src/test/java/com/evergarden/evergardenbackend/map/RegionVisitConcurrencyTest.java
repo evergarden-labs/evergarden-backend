@@ -77,7 +77,7 @@ class RegionVisitConcurrencyTest extends IntegrationTest {
                 .centerLat(new BigDecimal("37.5729")).centerLng(new BigDecimal("126.9794"))
                 .syncedAt(LocalDateTime.now()).build());
         GardenObject tree = gardenObjectRepository.save(GardenObject.builder()
-                .region(jongno).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(seoul).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
 
         given(tourApiClient.fetchNearby(new BigDecimal("37.5729"), new BigDecimal("126.9794"), 2_000))
                 .willReturn(List.of(new LocationBasedItem("c1", "12", "경복궁", "11동시", "110동시")));
@@ -115,7 +115,7 @@ class RegionVisitConcurrencyTest extends IntegrationTest {
                 .centerLat(new BigDecimal("35.1631")).centerLng(new BigDecimal("129.1637"))
                 .syncedAt(LocalDateTime.now()).build());
         GardenObject tree = gardenObjectRepository.save(GardenObject.builder()
-                .region(haeundae).name("해운대 해송").type(GardenObjectType.PLANT).maxStage((short) 5).build());
+                .region(seoul).name("해운대 해송").type(GardenObjectType.PLANT).maxStage((short) 5).build());
         UserGardenObject unlocked = UserGardenObject.builder()
                 .user(user).gardenObject(tree).unlockedAt(LocalDateTime.now().minusDays(10)).build();
         ReflectionTestUtils.setField(unlocked, "lastGrownAt", LocalDateTime.now().minusDays(8));

@@ -116,7 +116,7 @@
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
 | `user_id` | BIGINT | FK | N | → users |
-| `region_code` | VARCHAR(10) | FK | N | → regions |
+| `region_code` | VARCHAR(10) | FK | N | → regions. 시/도·시군구 둘 다 올 수 있다 — 콘텐츠랩이 준 가장 가까운 관광지 기준이라 시군구가 더 흔하다. 정원 오브젝트 매칭은 이 값을 그대로 안 쓰고 `Region.sido()`로 시/도까지 올려서 한다(ADR-065) |
 | `lat` | NUMERIC(10,7) |  | N | 인증 시점 좌표. 어뷰징 조사 근거 |
 | `lng` | NUMERIC(10,7) |  | N |  |
 | `accuracy_meters` | NUMERIC(6,1) |  | Y | 단말이 보낸 정확도. 100m 초과면 거절 (ADR-016) |
@@ -128,7 +128,7 @@
 | 컬럼 | 타입 | 키 | NULL | 비고 |
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
-| `region_code` | VARCHAR(10) | FK,UK | Y | → regions. 지역 전용이면 지정, 공통이면 NULL. 지역당 하나(ADR-065) — NULL(공통)끼리는 UK 대상이 아니라 여러 개 허용 |
+| `region_code` | VARCHAR(10) | FK,UK | Y | → regions. 지역 전용이면 **반드시 시/도 코드**(시군구 아님), 공통이면 NULL. 지역당 하나(ADR-065) — NULL(공통)끼리는 UK 대상이 아니라 여러 개 허용. 시군구 코드를 넣으면 영영 안 뽑힌다 — DB가 막아주지 않으니 운영 입력 시 주의 필요 |
 | `name` | VARCHAR(50) |  | N |  |
 | `type` | VARCHAR(10) |  | N | PLANT / OBJECT |
 | `max_stage` | SMALLINT |  | N | 더 자랄 수 없는 단계 |

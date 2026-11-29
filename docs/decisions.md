@@ -1075,22 +1075,41 @@ ADR-010에 따라 서버는 앱이 보낸 소셜 액세스 토큰을 제공자 A
 
 ---
 
-### ADR-065 · 지역 전용 정원 오브젝트는 지역당 하나다
+### ADR-065 · 지역 전용 정원 오브젝트는 시/도 단위로 지역당 하나다
 
 `garden_objects.region_code`에 유니크 제약을 추가합니다(마이그레이션 V9). 공통 오브젝트
 (`region_code IS NULL`)는 PostgreSQL이 NULL을 서로 다른 값으로 취급해 이 제약 밖이라
 여러 개 그대로 허용됩니다.
 
-**이유** — 지역 방문 인증 보상 로직(`RegionVisitService.applyReward`, GARDEN-02)이
-`findByRegion_Code(...).stream().findFirst()`로 그 지역의 오브젝트 중 하나만 골라
-해금·성장시킵니다. DB가 지역당 여러 개를 막지 않는 채로 두면, 실수로 같은 지역에
-오브젝트를 두 개 넣었을 때 어느 게 뽑힐지 보장이 없는 채로 조용히 동작합니다.
-`RegionDetail.availableGardenObjects`가 명세상 배열로 선언돼 있어 "지역당 여러 개"도
-가능한 것처럼 보이지만, 실제로 그걸 처리하는 로직이 없어 지금 단계에서는 "지역당 하나"로
-명확히 하는 쪾을 선택합니다. 배열 스키마 자체는 바꾸지 않습니다 — 항상 0개 또는 1개가
-담기는 배열로 남습니다.
+**지역 단위는 시/도다** — `regions` 테이블엔 시/도(`SIDO`)와 시군구(`SIGUNGU`) 둘 다
+들어있는데, 지역 전용 오브젝트는 시/도 17개 기준으로 설계됐습니다. 그래서
+`garden_objects.region_code`엔 시/도 코드만 넣습니다(DB가 레벨까지 강제하진 않으니
+운영 입력 시 주의가 필요합니다).
 
-**영향** — GARDEN-01·GARDEN-02 / `garden_objects` 테이블(마이그레이션 V9)
+**근데 방문 인증은 시군구로 판정되는 경우가 더 많다** — `region_visits.region_code`는
+`RegionDeterminationService`가 콘텐츠랩에서 가장 가까운 관광지의 지역코드를 그대로 쓴
+값인데, 대부분의 관광지가 시군구 코드를 갖고 있어 시군구로 판정되는 쪽이 흔합니다.
+이 값을 그대로 `garden_objects.region_code`와 매칭하면, 시/도에 등록된 오브젝트가
+영영 안 뽑힙니다 — "서울"에 식물을 등록해도 방문 인증은 "종로구"로 찍혀서 매칭이
+안 되는 식입니다.
+
+**해결** — `Region.sido()`를 추가해 이미 시/도면 자기 자신, 시군구면 `parent`를
+돌려줍니다. 오브젝트를 찾는 두 곳(`RegionVisitService.applyReward`,
+`RegionService.getRegion`)이 전달받은 지역을 그대로 안 쓰고 `sido()`로 올려서 찾도록
+고쳤습니다. `region_visits.region_code` 자체(방문 기록)는 그대로 시군구 정밀도를
+유지합니다 — 보상 판정 시점에만 시/도로 정규화합니다.
+
+**이유(유니크 제약)** — 지역 방문 인증 보상 로직(`RegionVisitService.applyReward`,
+GARDEN-02)이 `findByRegion_Code(...).stream().findFirst()`로 그 지역의 오브젝트 중
+하나만 골라 해금·성장시킵니다. DB가 지역당 여러 개를 막지 않는 채로 두면, 실수로
+같은 지역에 오브젝트를 두 개 넣었을 때 어느 게 뽑힐지 보장이 없는 채로 조용히
+동작합니다. `RegionDetail.availableGardenObjects`가 명세상 배열로 선언돼 있어
+"지역당 여러 개"도 가능한 것처럼 보이지만, 실제로 그걸 처리하는 로직이 없어 지금
+단계에서는 "지역당 하나"로 명확히 하는 쪾을 선택합니다. 배열 스키마 자체는 바꾸지
+않습니다 — 항상 0개 또는 1개가 담기는 배열로 남습니다.
+
+**영향** — GARDEN-01·GARDEN-02·MAP-03 / `garden_objects` 테이블(마이그레이션 V9) /
+`Region.sido()` / `RegionVisitService.applyReward()` / `RegionService.getRegion()`
 
 ---
 
