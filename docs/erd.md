@@ -1,6 +1,6 @@
 # ERD
 
-> 최종 수정 2026-09-29 · 근거 문서 5종 중 하나
+> 최종 수정 2026-11-30 · 근거 문서 5종 중 하나
 >
 > 테이블 25개. 모든 테이블은 `created_at`·`updated_at`을 가지며 아래 표에서는 생략했습니다
 > (`post_likes`처럼 수정될 일이 없는 테이블은 `created_at`만).
@@ -128,7 +128,7 @@
 | 컬럼 | 타입 | 키 | NULL | 비고 |
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
-| `region_code` | VARCHAR(10) | FK | Y | → regions. 지역 전용이면 지정, 공통이면 NULL |
+| `region_code` | VARCHAR(10) | FK,UK | Y | → regions. 지역 전용이면 지정, 공통이면 NULL. 지역당 하나(ADR-065) — NULL(공통)끼리는 UK 대상이 아니라 여러 개 허용 |
 | `name` | VARCHAR(50) |  | N |  |
 | `type` | VARCHAR(10) |  | N | PLANT / OBJECT |
 | `max_stage` | SMALLINT |  | N | 더 자랄 수 없는 단계 |

@@ -5204,7 +5204,10 @@ components:
             visitCount: { type: integer }
             availableGardenObjects:
               type: array
-              description: 이 지역에서 얻을 수 있는 식물·오브젝트
+              description: |
+                이 지역에서 얻을 수 있는 식물·오브젝트. 지역당 오브젝트는 하나라(ADR-065)
+                항상 0개 또는 1개입니다 — 배열인 건 그 지역에 지정된 게 없는 경우(0개)를
+                표현하기 위해서입니다.
               items: { $ref: '#/components/schemas/GardenObject' }
 
     # --- 정원 ---
