@@ -106,7 +106,7 @@ class RegionVisitIntegrationTest extends IntegrationTest {
     @DisplayName("처음 인증→해금→같은 지역 재인증 쿨다운→정원·지도에 반영된다")
     void 인증부터_정원반영까지_전체흐름() throws Exception {
         GardenObject tree = gardenObjectRepository.save(GardenObject.builder()
-                .region(seoul).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(seoul).name("덕수궁 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         givenNearby("110");
 
         MvcResult first = mvc.perform(post("/region-visits")
@@ -162,9 +162,9 @@ class RegionVisitIntegrationTest extends IntegrationTest {
     @DisplayName("서로 다른 지역을 인증하면 각 지역 오브젝트가 독립적으로 해금·관리된다")
     void 서로다른지역_독립적으로_해금() throws Exception {
         GardenObject jongnoTree = gardenObjectRepository.save(GardenObject.builder()
-                .region(seoul).name("종로 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(seoul).name("창덕궁 은행나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         GardenObject jungTree = gardenObjectRepository.save(GardenObject.builder()
-                .region(busan).name("중구 소나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
+                .region(busan).name("태종대 소나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         givenNearby("110");
         givenNearbyAt(new BigDecimal("37.5641"), new BigDecimal("126.9979"), "140");
 

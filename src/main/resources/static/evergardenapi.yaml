@@ -5224,10 +5224,20 @@ components:
       description: 도감 정보. 사용자가 가졌는지와 무관한 마스터 데이터입니다
       required: [gardenObjectId, name, type, maxStage]
       properties:
-        gardenObjectId: { type: integer, format: int64 }
-        name: { type: string }
+        gardenObjectId:
+          type: integer
+          format: int64
+          description: |
+            환경마다 값이 달라질 수 있는 자동증가값입니다 — 이미지 매핑 키로 쓰지
+            마세요(ADR-067). 매핑은 `name`으로 합니다.
+        name:
+          type: string
+          description: 유니크합니다. 앱이 이 값으로 내장된 이미지를 매핑합니다(ADR-067)
         type: { $ref: '#/components/schemas/GardenObjectType' }
-        imageUrl: { type: [string, 'null'], format: uri }
+        imageUrl:
+          type: [string, 'null']
+          format: uri
+          description: 지금은 항상 `null`입니다 — 이미지는 서버가 아니라 앱에 내장됩니다(ADR-067)
         maxStage: { type: integer, minimum: 1, description: 더 자랄 수 없는 단계 }
         region:
           oneOf:

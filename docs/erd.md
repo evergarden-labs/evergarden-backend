@@ -129,10 +129,10 @@
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
 | `region_code` | VARCHAR(10) | FK,UK | Y | → regions. 지역 전용이면 **반드시 시/도 코드**(시군구 아님), 공통이면 NULL. 지역당 하나(ADR-065) — NULL(공통)끼리는 UK 대상이 아니라 여러 개 허용. 시군구 코드를 넣으면 영영 안 뽑힌다 — DB가 막아주지 않으니 운영 입력 시 주의 필요 |
-| `name` | VARCHAR(50) |  | N |  |
+| `name` | VARCHAR(50) | UK | N | 앱이 이 값으로 내장 이미지를 매핑한다 — gardenObjectId(자동증가)는 환경마다 달라질 수 있어 매핑 키로 못 쓴다(ADR-067) |
 | `type` | VARCHAR(10) |  | N | PLANT / OBJECT |
 | `max_stage` | SMALLINT |  | N | 더 자랄 수 없는 단계 |
-| `image_url` | TEXT |  | Y |  |
+| `image_url` | TEXT |  | Y | 지금은 항상 NULL — 이미지는 서버가 아니라 앱에 내장(ADR-067) |
 
 ## `user_garden_objects` · 해금하고 키운 것
 
