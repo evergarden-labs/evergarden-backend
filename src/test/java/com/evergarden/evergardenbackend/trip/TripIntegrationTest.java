@@ -230,8 +230,8 @@ class TripIntegrationTest extends IntegrationTest {
                         .content("""
                                 {"endDate":"2026-03-02"}
                                 """))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TRIP_DAYS_HAVE_PLACES"))
                 .andExpect(jsonPath("$.error.details.displacedDays[0].dayNumber").value(3));
     }
 

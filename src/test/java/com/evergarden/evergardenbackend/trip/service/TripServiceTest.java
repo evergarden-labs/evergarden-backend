@@ -166,7 +166,7 @@ class TripServiceTest {
     }
 
     @Test
-    @DisplayName("기간을 줄여 갈 곳 없는 장소가 생기면 INVALID_REQUEST, details에 밀려나는 날을 담는다(ADR-041)")
+    @DisplayName("기간을 줄여 갈 곳 없는 장소가 생기면 TRIP_DAYS_HAVE_PLACES, details에 밀려나는 날을 담는다(ADR-041)")
     void 수정_기간축소_장소밀려남() {
         Trip trip = trip(USER_ID, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10));
         given(tripRepository.findById(10L)).willReturn(Optional.of(trip));
@@ -179,7 +179,7 @@ class TripServiceTest {
 
         assertThatThrownBy(() -> tripService.update(USER_ID, 10L, request))
                 .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_REQUEST)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TRIP_DAYS_HAVE_PLACES)
                 .satisfies(ex -> {
                     BusinessException be = (BusinessException) ex;
                     assertThat(be.getDetails()).containsKey("displacedDays");
