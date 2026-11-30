@@ -14,6 +14,7 @@ import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.archive.websocket.ArchiveEditorRegistry;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.notification.entity.NotificationTargetType;
 import com.evergarden.evergardenbackend.notification.entity.NotificationType;
 import com.evergarden.evergardenbackend.notification.service.NotificationService;
@@ -50,6 +51,7 @@ public class ArchiveCollaborationService {
     private final ArchiveEditorRegistry editorRegistry;
     private final ApplicationEventPublisher eventPublisher;
     private final NotificationService notificationService;
+    private final MediaMapper mediaMapper;
 
     @Value("${websocket.public-url}")
     private String websocketUrl;
@@ -62,7 +64,7 @@ public class ArchiveCollaborationService {
         Set<Long> activeUserIds = Set.copyOf(editorRegistry.activeUserIds(archiveId));
         List<CollaboratorResponse> activeEditors = collaboratorRepository.findByArchive(archive).stream()
                 .filter(c -> activeUserIds.contains(c.getUser().getId()))
-                .map(CollaboratorResponse::of)
+                .map(this::toResponse)
                 .toList();
 
         return new CollaborationSession(websocketUrl, "/topic/archives/" + archiveId, activeEditors);
@@ -85,7 +87,7 @@ public class ArchiveCollaborationService {
         archive.openCollaboration();
         notificationService.notify(invitee, NotificationType.COLLAB_INVITE, "공동 편집 초대",
                 "\"" + archive.getTitle() + "\" 아카이브에 초대됐어요.", NotificationTargetType.ARCHIVE, archiveId);
-        return CollaboratorResponse.of(collaborator);
+        return toResponse(collaborator);
     }
 
     /** 초대를 수락한다(ARCH-11). */
@@ -96,7 +98,12 @@ public class ArchiveCollaborationService {
             throw new BusinessException(ErrorCode.COLLABORATION_CLOSED);
         }
         collaborator.accept(LocalDateTime.now());
-        return CollaboratorResponse.of(collaborator);
+        return toResponse(collaborator);
+    }
+
+    private CollaboratorResponse toResponse(ArchiveCollaborator collaborator) {
+        return CollaboratorResponse.of(
+                collaborator, mediaMapper.presignProfileUrl(collaborator.getUser().getProfileMedia()));
     }
 
     /**

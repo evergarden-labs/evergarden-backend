@@ -1165,6 +1165,41 @@ IS NULL`)는 ADR-065에서도 여러 개를 허용해뒀으므로, 나중에 공
 
 ---
 
+### ADR-068 · 프로필 사진은 URL이 아니라 Media 참조로 저장한다
+
+`users.profile_image_url`(TEXT)을 없애고 `users.profile_media_id`(→ `media.id`)로
+바꿉니다(마이그레이션 V11). `ProfileUpdateRequest.profileImageUrl`도 `profileMediaId`로
+바뀝니다 — 클라이언트는 `POST /media/upload-urls`·`/complete`로 먼저 올린 사진의
+`mediaId`를 보냅니다. 조회(`MyProfile`·`PublicProfile`·`Author`·`Collaborator` 등
+프로필 사진이 나오는 모든 응답)는 `media`와 똑같이 presigned GET으로 그때그때
+URL을 만듭니다(`MediaMapper.presignProfileUrl()`).
+
+**이유** — ADR-056이 "presigned URL은 발급 순간부터 만료 카운트다운이 시작돼
+DB에 박아두면 금방 못 쓴다"고 이미 정했는데, `users.profile_image_url`만 이 규칙을
+안 따르고 클라이언트가 보낸 URL을 그대로 저장하고 있었습니다. `media` 테이블이
+이미 아카이브·타임캡슐이 함께 쓰는 범용 엔티티라(업로드 완료 검증·소유자 확인·
+썸네일까지 전부 갖춰져 있음), 프로필 사진도 새 메커니즘을 만들지 않고 이걸
+재사용합니다.
+
+**검증은 `ArchiveItemService.addItems()`와 같은 패턴이다** — `ProfileMediaResolver`가
+`mediaId`로 찾은 `Media`가 `READY`이고 본인이 올린 것인지 확인합니다. 아니면 각각
+`MEDIA_NOT_FOUND`·`NOT_RESOURCE_OWNER`입니다. `completeOnboarding`(ONB-01)·
+`updateMyProfile`(MY-02)이 공유합니다.
+
+**영향이 생각보다 넓었다** — `User.profileImageUrl`을 지우자 `Author`(댓글·게시물
+작성자)·`CollaboratorResponse`(아카이브 공동 편집자)·`AdminReportSummary`·
+`AdminReportDetail`(신고 대상·신고자)까지 전부 이 컬럼을 그대로 복사해 쓰고 있어서
+같이 고쳐야 했습니다. 이 레코드들의 `profileImageUrl`은 이제 호출하는 쪽이
+`MediaMapper.presignProfileUrl()`로 미리 구해서 넘겨야 합니다 — 레코드 자체는
+Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
+
+**영향** — MY-01·MY-02·ONB-01·COMM-11·COMM-14·ARCH-10·ARCH-11·ADMIN-14·ADMIN-15 /
+`users` 테이블(마이그레이션 V11) / `ProfileMediaResolver`(신규) /
+`MediaMapper.presignProfileUrl()`(신규) / `Author`·`CollaboratorResponse`·
+`AdminReportSummary`·`AdminReportDetail`의 `of()` 시그니처 변경
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.

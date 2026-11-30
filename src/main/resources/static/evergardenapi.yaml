@@ -426,6 +426,9 @@ paths:
 
         **한글·영문·숫자만 쓸 수 있습니다**(ADR-053). 공백과 특수문자는 거절합니다.
         금칙어 필터는 두지 않고 신고(COMM-10)로 대응합니다.
+
+        **프로필 이미지는 URL이 아니라 `profileMediaId`로 보냅니다**(ADR-068) —
+        먼저 `POST /media/upload-urls`·`/complete`로 올려야 합니다.
       requestBody:
         required: true
         content:
@@ -444,6 +447,18 @@ paths:
         '400':
           description: |
             `INVALID_REQUEST` — 닉네임 길이 위반 등 검증 실패
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: |
+            `NOT_RESOURCE_OWNER` — `profileMediaId`가 남이 올린 미디어(ADR-068)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: |
+            `MEDIA_NOT_FOUND` — `profileMediaId`가 없거나 아직 업로드가 안 끝남(ADR-068)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -495,6 +510,9 @@ paths:
         프로필 수정은 몇 번이든 가능합니다(ADR-021).
 
         닉네임은 한글·영문·숫자만 쓸 수 있고 중복될 수 없습니다(ADR-053 · ADR-025).
+
+        **프로필 이미지는 URL이 아니라 `profileMediaId`로 보냅니다**(ADR-068) —
+        먼저 `POST /media/upload-urls`·`/complete`로 올려야 합니다.
       requestBody:
         required: true
         content:
@@ -513,6 +531,18 @@ paths:
         '400':
           description: |
             `INVALID_REQUEST` — 닉네임 길이 위반 등 검증 실패
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: |
+            `NOT_RESOURCE_OWNER` — `profileMediaId`가 남이 올린 미디어(ADR-068)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: |
+            `MEDIA_NOT_FOUND` — `profileMediaId`가 없거나 아직 업로드가 안 끝남(ADR-068)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -4856,10 +4886,13 @@ components:
           description: |
             한글·영문·숫자만 허용합니다. 공백과 특수문자는 쓸 수 없습니다(ADR-053).
             중복될 수 없습니다(ADR-025). 이미 쓰이는 닉네임이면 `409 NICKNAME_DUPLICATED`입니다.
-        profileImageUrl:
-          type: [string, 'null']
-          format: uri
-          description: '`null`을 보내면 기본 이미지로 되돌립니다'
+        profileMediaId:
+          type: [integer, 'null']
+          format: int64
+          description: |
+            `POST /media/upload-urls`·`/complete`로 먼저 올린 사진의 `mediaId`입니다
+            (ADR-068) — URL을 직접 보내지 않습니다. 남의 미디어거나 아직 업로드가
+            안 끝났으면 각각 `NOT_RESOURCE_OWNER`·`MEDIA_NOT_FOUND`입니다.
 
     # --- 여행 일정(코스) ---
 

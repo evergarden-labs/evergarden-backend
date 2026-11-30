@@ -9,6 +9,7 @@ import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.dto.PublicProfile;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
@@ -24,8 +25,9 @@ class UserServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final PostRepository postRepository = mock(PostRepository.class);
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
 
-    private final UserService userService = new UserService(userRepository, postRepository);
+    private final UserService userService = new UserService(userRepository, postRepository, mediaMapper);
 
     private User user(Long id, String nickname) {
         User user = User.builder().nickname(nickname).build();

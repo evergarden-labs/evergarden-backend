@@ -2,6 +2,8 @@ package com.evergarden.evergardenbackend.user.service;
 
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.dto.MyProfile;
 import com.evergarden.evergardenbackend.user.dto.ProfileUpdateRequest;
 import com.evergarden.evergardenbackend.user.entity.User;
@@ -18,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class OnboardingService {
 
     private final UserRepository userRepository;
+    private final ProfileMediaResolver profileMediaResolver;
+    private final MediaMapper mediaMapper;
 
     /**
      * 초기 설정을 완료한다(ONB-01). 한 번만 할 수 있다(ADR-021) — 두 번째 호출은 거절한다.
@@ -31,12 +35,13 @@ public class OnboardingService {
         if (user.isOnboardingCompleted()) {
             throw new BusinessException(ErrorCode.ONBOARDING_ALREADY_COMPLETED);
         }
-        if (request.nickname() == null && request.profileImageUrl() == null) {
+        if (request.nickname() == null && request.profileMediaId() == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
         String nickname = request.nickname() != null ? request.nickname() : user.getNickname();
-        user.completeOnboarding(nickname, request.profileImageUrl());
+        Media profileMedia = profileMediaResolver.resolve(userId, request.profileMediaId());
+        user.completeOnboarding(nickname, profileMedia);
         try {
             userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
@@ -65,6 +70,7 @@ public class OnboardingService {
 
     private MyProfile toProfile(User user) {
         return MyProfile.withoutStats(
-                user.getId(), user.getNickname(), user.getProfileImageUrl(), user.isOnboardingCompleted());
+                user.getId(), user.getNickname(), mediaMapper.presignProfileUrl(user.getProfileMedia()),
+                user.isOnboardingCompleted());
     }
 }

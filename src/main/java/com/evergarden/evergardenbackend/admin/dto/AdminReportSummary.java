@@ -19,10 +19,11 @@ public record AdminReportSummary(
         Author reporter,
         LocalDateTime createdAt) {
 
-    public static AdminReportSummary of(Report report) {
+    public static AdminReportSummary of(
+            Report report, String targetAuthorImageUrl, String reporterImageUrl) {
         return new AdminReportSummary(
                 report.getId(), report.getTargetType(), report.getTargetId(),
-                Author.of(report.getTargetUser()), report.getReason(), report.getDetail(), report.getStatus(),
-                Author.of(report.getReporter()), report.getCreatedAt());
+                Author.of(report.getTargetUser(), targetAuthorImageUrl), report.getReason(), report.getDetail(),
+                report.getStatus(), Author.of(report.getReporter(), reporterImageUrl), report.getCreatedAt());
     }
 }

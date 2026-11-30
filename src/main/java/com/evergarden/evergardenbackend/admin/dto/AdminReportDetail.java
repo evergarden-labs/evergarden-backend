@@ -27,11 +27,12 @@ public record AdminReportDetail(
         LocalDateTime reviewedAt,
         String note) {
 
-    public static AdminReportDetail of(Report report, String targetContent, boolean targetDeleted) {
+    public static AdminReportDetail of(Report report, String targetContent, boolean targetDeleted,
+                                        String targetAuthorImageUrl, String reporterImageUrl) {
         return new AdminReportDetail(
                 report.getId(), report.getTargetType(), report.getTargetId(),
-                Author.of(report.getTargetUser()), report.getReason(), report.getDetail(), report.getStatus(),
-                Author.of(report.getReporter()), report.getCreatedAt(),
+                Author.of(report.getTargetUser(), targetAuthorImageUrl), report.getReason(), report.getDetail(),
+                report.getStatus(), Author.of(report.getReporter(), reporterImageUrl), report.getCreatedAt(),
                 targetContent, targetDeleted,
                 report.getReviewedBy() == null ? null : report.getReviewedBy().getName(),
                 report.getReviewedAt(), report.getNote());

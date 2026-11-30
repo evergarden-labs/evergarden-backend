@@ -23,4 +23,17 @@ public class MediaMapper {
                 : null;
         return MediaResponse.of(media, url, thumbnailUrl);
     }
+
+    /**
+     * 프로필 사진처럼 {@link Media} 하나를 URL 하나로만 보여줄 때 쓴다(ADR-068).
+     * {@code media}가 없으면(기본 이미지) {@code null}. 썸네일이 있으면 그걸 우선한다 —
+     * 프로필 사진은 항상 작게 보여주고, 썸네일 생성이 실패했을 수도 있어서다(ADR-023).
+     */
+    public String presignProfileUrl(Media media) {
+        if (media == null) {
+            return null;
+        }
+        String key = media.getThumbnailKey() != null ? media.getThumbnailKey() : media.getStorageKey();
+        return storageService.presignDownload(key);
+    }
 }

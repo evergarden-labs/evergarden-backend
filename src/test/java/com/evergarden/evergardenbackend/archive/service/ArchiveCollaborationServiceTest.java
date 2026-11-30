@@ -20,6 +20,7 @@ import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.notification.entity.NotificationTargetType;
 import com.evergarden.evergardenbackend.notification.entity.NotificationType;
 import com.evergarden.evergardenbackend.notification.service.NotificationService;
@@ -50,10 +51,12 @@ class ArchiveCollaborationServiceTest {
     private final org.springframework.context.ApplicationEventPublisher eventPublisher =
             mock(org.springframework.context.ApplicationEventPublisher.class);
     private final NotificationService notificationService = mock(NotificationService.class);
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
 
     private final ArchiveCollaborationService service = new ArchiveCollaborationService(
             archiveRepository, archiveItemRepository, collaboratorRepository,
-            userRepository, accessGuard, archiveMapper, editorRegistry, eventPublisher, notificationService);
+            userRepository, accessGuard, archiveMapper, editorRegistry, eventPublisher, notificationService,
+            mediaMapper);
 
     private Archive archive;
     private User invitee;

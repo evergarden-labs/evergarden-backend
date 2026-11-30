@@ -22,7 +22,7 @@
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
 | `nickname` | VARCHAR(20) | UK | N | 한글·영문·숫자만 (ADR-053) · 중복 불가 (ADR-025) · 건너뛴 사용자는 여행자+숫자 (ADR-050) |
-| `profile_image_url` | TEXT |  | Y |  |
+| `profile_media_id` | BIGINT | FK | Y | → media. URL이 아니라 참조다 — presigned GET으로 그때그때 URL을 만든다(ADR-068·ADR-056) |
 | `status` | VARCHAR(20) |  | N | ACTIVE / WARNED / BLOCKED / WITHDRAWN |
 | `valid_report_count` | INT |  | N | 유효 판정된 누적 신고. 1이면 경고, 3이면 차단 (ADMIN-10) |
 | `onboarding_completed` | BOOLEAN |  | N | 기본값 false |
