@@ -81,7 +81,7 @@
 | `REGION_REQUIRED` | 코스 없이 아카이브만 공유하면서 지역을 고르지 않음 | COMM-04 | |
 | `INVALID_UNLOCK_CONDITION` | 타임캡슐 해제 조건이 날짜·위치 중 하나로 정해지지 않음 | TC-01 | |
 | `RESTORE_PERIOD_EXPIRED` | 30일 복구 유예가 지난 계정을 복구하려 함 | AUTH-07 | ADR-054 |
-| `INVALID_MEDIA_FORMAT` | 허용하지 않는 파일 형식 | MEDIA-01 | 사진 JPEG·PNG·HEIC·WEBP / 영상 MP4·MOV |
+| `INVALID_MEDIA_FORMAT` | 허용하지 않는 파일 형식. 프로필 사진에 영상 `mediaId`를 지정해도 같은 코드(ADR-068) | MEDIA-01, ONB-01, MY-02 | 사진 JPEG·PNG·HEIC·WEBP / 영상 MP4·MOV |
 | `MEDIA_TOO_LARGE` | 파일 용량 초과 | MEDIA-01 | 사진 10MB · 영상 200MB(3분) · 1회 20개 |
 | `MEDIA_UPLOAD_INCOMPLETE` | 스토리지에 파일이 올라오지 않은 상태로 업로드 완료를 통보함 | MEDIA-01 | presigned URL 방식(ADR-023) |
 | `LOCATION_MISMATCH` | 보낸 좌표가 인증하려는 지역에 속하지 않음 | MAP-01, MAP-04 | |
@@ -121,7 +121,7 @@
 | 코드 | 상황 | 근거 | 비고 |
 |---|---|---|---|
 | `FORBIDDEN` | 분류되지 않은 권한 거부 | COMMON-03 | **예비용.** 명세의 어느 오퍼레이션도 선언하지 않습니다 |
-| `NOT_RESOURCE_OWNER` | 남의 일정·아카이브·게시물·댓글·타임캡슐을 수정하거나 삭제 | COMMON-03 | |
+| `NOT_RESOURCE_OWNER` | 남의 일정·아카이브·게시물·댓글·타임캡슐·미디어를 수정하거나 삭제(남의 사진을 프로필로 지정하는 것도 포함, ADR-068) | COMMON-03, ONB-01, MY-02 | |
 | `NOT_COLLABORATOR` | 초대받은 적 없거나 이미 나간 사용자가 수락·거절·나가기를 시도 | ARCH-11, ARCH-13, ARCH-18 | |
 | `COLLABORATION_CLOSED` | 종료된 공동 편집 아카이브를 **편집** 시도 | ARCH-14 | 조회는 통과 — ARCH-14 결과 칸에 명문화됨 |
 | `USER_BLOCKED` | 차단된 회원의 요청 | ADMIN-05, ADMIN-10 | `details.reason`, `details.blockedAt` |

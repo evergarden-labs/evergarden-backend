@@ -447,6 +447,7 @@ paths:
         '400':
           description: |
             `INVALID_REQUEST` — 닉네임 길이 위반 등 검증 실패
+            `INVALID_MEDIA_FORMAT` — `profileMediaId`가 영상(ADR-068) — 프로필은 사진만 가능
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -531,6 +532,7 @@ paths:
         '400':
           description: |
             `INVALID_REQUEST` — 닉네임 길이 위반 등 검증 실패
+            `INVALID_MEDIA_FORMAT` — `profileMediaId`가 영상(ADR-068) — 프로필은 사진만 가능
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

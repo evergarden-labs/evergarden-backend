@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.entity.MediaType;
 import com.evergarden.evergardenbackend.media.repository.MediaRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -66,11 +67,26 @@ class ProfileMediaResolverTest {
     }
 
     @Test
-    @DisplayName("내가 올렸고 READY면 그 Media를 그대로 돌려준다")
+    @DisplayName("영상이면 INVALID_MEDIA_FORMAT — 프로필 사진은 영상으로 못 지정한다")
+    void 영상은_거절() {
+        Media media = mock(Media.class);
+        given(media.isReady()).willReturn(true);
+        given(media.isUploadedBy(USER_ID)).willReturn(true);
+        given(media.getType()).willReturn(MediaType.VIDEO);
+        given(mediaRepository.findById(MEDIA_ID)).willReturn(Optional.of(media));
+
+        assertThatThrownBy(() -> resolver.resolve(USER_ID, MEDIA_ID))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MEDIA_FORMAT);
+    }
+
+    @Test
+    @DisplayName("내가 올렸고 READY고 이미지면 그 Media를 그대로 돌려준다")
     void 정상() {
         Media media = mock(Media.class);
         given(media.isReady()).willReturn(true);
         given(media.isUploadedBy(USER_ID)).willReturn(true);
+        given(media.getType()).willReturn(MediaType.IMAGE);
         given(mediaRepository.findById(MEDIA_ID)).willReturn(Optional.of(media));
 
         Media result = resolver.resolve(USER_ID, MEDIA_ID);

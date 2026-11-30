@@ -1183,8 +1183,10 @@ DB에 박아두면 금방 못 쓴다"고 이미 정했는데, `users.profile_ima
 
 **검증은 `ArchiveItemService.addItems()`와 같은 패턴이다** — `ProfileMediaResolver`가
 `mediaId`로 찾은 `Media`가 `READY`이고 본인이 올린 것인지 확인합니다. 아니면 각각
-`MEDIA_NOT_FOUND`·`NOT_RESOURCE_OWNER`입니다. `completeOnboarding`(ONB-01)·
-`updateMyProfile`(MY-02)이 공유합니다.
+`MEDIA_NOT_FOUND`·`NOT_RESOURCE_OWNER`입니다. **영상은 프로필로 쓸 수 없습니다** —
+`type`이 `IMAGE`가 아니면 업로드 형식 검증과 같은 코드인 `INVALID_MEDIA_FORMAT`을
+재사용합니다(새 코드를 안 만듦). `completeOnboarding`(ONB-01)·`updateMyProfile`
+(MY-02)이 이 검증을 공유합니다.
 
 **영향이 생각보다 넓었다** — `User.profileImageUrl`을 지우자 `Author`(댓글·게시물
 작성자)·`CollaboratorResponse`(아카이브 공동 편집자)·`AdminReportSummary`·
