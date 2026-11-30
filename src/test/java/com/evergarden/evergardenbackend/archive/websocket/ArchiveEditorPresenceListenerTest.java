@@ -19,6 +19,7 @@ import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRe
 import com.evergarden.evergardenbackend.global.security.AuthPrincipal;
 import com.evergarden.evergardenbackend.global.security.Role;
 import com.evergarden.evergardenbackend.global.security.StompPrincipal;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.entity.User;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -48,8 +49,9 @@ class ArchiveEditorPresenceListenerTest {
     private final ArchiveEditorRegistry registry = mock(ArchiveEditorRegistry.class);
     private final ArchiveRealtimeMessenger messenger = mock(ArchiveRealtimeMessenger.class);
     private final ArchiveCollaboratorRepository collaboratorRepository = mock(ArchiveCollaboratorRepository.class);
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
     private final ArchiveEditorPresenceListener listener =
-            new ArchiveEditorPresenceListener(registry, messenger, collaboratorRepository);
+            new ArchiveEditorPresenceListener(registry, messenger, collaboratorRepository, mediaMapper);
 
     private SessionSubscribeEvent subscribeEvent(String destination, String sessionId, Object user) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);

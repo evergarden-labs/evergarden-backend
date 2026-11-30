@@ -4,6 +4,7 @@ import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.dto.PublicProfile;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
@@ -20,6 +21,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PostRepository postRepository;
+    private final MediaMapper mediaMapper;
 
     /**
      * 다른 사용자의 공개 프로필(COMM-20). 탈퇴·차단 회원은 존재 여부를 알리지 않고
@@ -42,7 +44,8 @@ public class UserService {
 
     private PublicProfile toProfile(User user) {
         int postCount = (int) postRepository.countByAuthor_IdAndStatus(user.getId(), PostStatus.ACTIVE);
-        return new PublicProfile(user.getId(), user.getNickname(), user.getProfileImageUrl(), postCount);
+        return new PublicProfile(
+                user.getId(), user.getNickname(), mediaMapper.presignProfileUrl(user.getProfileMedia()), postCount);
     }
 
     private User findVisibleUser(Long userId) {

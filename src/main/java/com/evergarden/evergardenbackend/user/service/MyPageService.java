@@ -8,6 +8,8 @@ import com.evergarden.evergardenbackend.garden.service.GardenService;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.map.repository.RegionVisitRepository;
+import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus;
 import com.evergarden.evergardenbackend.timecapsule.repository.TimeCapsuleRepository;
 import com.evergarden.evergardenbackend.trip.repository.TripRepository;
@@ -34,6 +36,8 @@ public class MyPageService {
     private final GardenService gardenService;
     private final PostRepository postRepository;
     private final TimeCapsuleRepository timeCapsuleRepository;
+    private final ProfileMediaResolver profileMediaResolver;
+    private final MediaMapper mediaMapper;
 
     /**
      * 내 프로필과 기록 현황을 반환한다(MY-01). 네 갈래(ADR-034)에 걸쳐 여러 도메인의
@@ -45,7 +49,8 @@ public class MyPageService {
         User user = findUser(userId);
         MyStats stats = buildStats(userId);
         return new MyProfile(
-                user.getId(), user.getNickname(), user.getProfileImageUrl(), user.isOnboardingCompleted(), stats);
+                user.getId(), user.getNickname(), mediaMapper.presignProfileUrl(user.getProfileMedia()),
+                user.isOnboardingCompleted(), stats);
     }
 
     /**
@@ -56,18 +61,20 @@ public class MyPageService {
      * 저장을 시도한 뒤 유니크 제약 위반을 잡는다(ADR-006) — {@code completeOnboarding}과 같은 이유.
      */
     public MyProfile updateMyProfile(Long userId, ProfileUpdateRequest request) {
-        if (request.nickname() == null && request.profileImageUrl() == null) {
+        if (request.nickname() == null && request.profileMediaId() == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
         User user = findUser(userId);
-        user.updateProfile(request.nickname(), request.profileImageUrl());
+        Media profileMedia = profileMediaResolver.resolve(userId, request.profileMediaId());
+        user.updateProfile(request.nickname(), profileMedia);
         try {
             userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
         }
         return MyProfile.withoutStats(
-                user.getId(), user.getNickname(), user.getProfileImageUrl(), user.isOnboardingCompleted());
+                user.getId(), user.getNickname(), mediaMapper.presignProfileUrl(user.getProfileMedia()),
+                user.isOnboardingCompleted());
     }
 
     private MyStats buildStats(Long userId) {

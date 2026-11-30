@@ -426,6 +426,9 @@ paths:
 
         **한글·영문·숫자만 쓸 수 있습니다**(ADR-053). 공백과 특수문자는 거절합니다.
         금칙어 필터는 두지 않고 신고(COMM-10)로 대응합니다.
+
+        **프로필 이미지는 URL이 아니라 `profileMediaId`로 보냅니다**(ADR-068) —
+        먼저 `POST /media/upload-urls`·`/complete`로 올려야 합니다.
       requestBody:
         required: true
         content:
@@ -444,6 +447,19 @@ paths:
         '400':
           description: |
             `INVALID_REQUEST` — 닉네임 길이 위반 등 검증 실패
+            `INVALID_MEDIA_FORMAT` — `profileMediaId`가 영상(ADR-068) — 프로필은 사진만 가능
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: |
+            `NOT_RESOURCE_OWNER` — `profileMediaId`가 남이 올린 미디어(ADR-068)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: |
+            `MEDIA_NOT_FOUND` — `profileMediaId`가 없거나 아직 업로드가 안 끝남(ADR-068)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -495,6 +511,9 @@ paths:
         프로필 수정은 몇 번이든 가능합니다(ADR-021).
 
         닉네임은 한글·영문·숫자만 쓸 수 있고 중복될 수 없습니다(ADR-053 · ADR-025).
+
+        **프로필 이미지는 URL이 아니라 `profileMediaId`로 보냅니다**(ADR-068) —
+        먼저 `POST /media/upload-urls`·`/complete`로 올려야 합니다.
       requestBody:
         required: true
         content:
@@ -513,6 +532,19 @@ paths:
         '400':
           description: |
             `INVALID_REQUEST` — 닉네임 길이 위반 등 검증 실패
+            `INVALID_MEDIA_FORMAT` — `profileMediaId`가 영상(ADR-068) — 프로필은 사진만 가능
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '403':
+          description: |
+            `NOT_RESOURCE_OWNER` — `profileMediaId`가 남이 올린 미디어(ADR-068)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          description: |
+            `MEDIA_NOT_FOUND` — `profileMediaId`가 없거나 아직 업로드가 안 끝남(ADR-068)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1325,6 +1357,9 @@ paths:
         **쿨다운은 인증을 막지 않습니다**(ADR-038).
         7일 안에 같은 지역을 다시 인증해도 방문 기록은 남고 `rewardStatus`만 `COOLDOWN`이 됩니다.
         부산에 세 번 갔으면 세 번 다 기록되고, 식물만 한 번 자랍니다.
+
+        여기서 "같은 지역"은 **시/도 기준**입니다(ADR-018·ADR-065) — 종로구와 강남구를
+        같은 주에 가도 둘 다 서울이라 식물은 한 번만 자랍니다.
       requestBody:
         required: true
         content:
@@ -1374,7 +1409,7 @@ paths:
         MAP-02의 결과가 "방문한 지역이 **시각적으로 구분되어** 표시된다"이므로
         앱이 미방문 지역까지 알아야 색을 나눠 칠할 수 있습니다.
 
-        페이지를 나누지 않습니다. 시/도는 17개, 시군구도 250개 수준이라
+        페이지를 나누지 않습니다. 시/도는 16개, 시군구도 250개 수준이라
         한 번에 받아 지도에 칠하는 편이 낫습니다.
       parameters:
         - name: level
@@ -4853,10 +4888,13 @@ components:
           description: |
             한글·영문·숫자만 허용합니다. 공백과 특수문자는 쓸 수 없습니다(ADR-053).
             중복될 수 없습니다(ADR-025). 이미 쓰이는 닉네임이면 `409 NICKNAME_DUPLICATED`입니다.
-        profileImageUrl:
-          type: [string, 'null']
-          format: uri
-          description: '`null`을 보내면 기본 이미지로 되돌립니다'
+        profileMediaId:
+          type: [integer, 'null']
+          format: int64
+          description: |
+            `POST /media/upload-urls`·`/complete`로 먼저 올린 사진의 `mediaId`입니다
+            (ADR-068) — URL을 직접 보내지 않습니다. 남의 미디어거나 아직 업로드가
+            안 끝났으면 각각 `NOT_RESOURCE_OWNER`·`MEDIA_NOT_FOUND`입니다.
 
     # --- 여행 일정(코스) ---
 
@@ -5204,7 +5242,10 @@ components:
             visitCount: { type: integer }
             availableGardenObjects:
               type: array
-              description: 이 지역에서 얻을 수 있는 식물·오브젝트
+              description: |
+                이 지역에서 얻을 수 있는 식물·오브젝트. 지역당 오브젝트는 하나라(ADR-065)
+                항상 0개 또는 1개입니다 — 배열인 건 그 지역에 지정된 게 없는 경우(0개)를
+                표현하기 위해서입니다.
               items: { $ref: '#/components/schemas/GardenObject' }
 
     # --- 정원 ---
@@ -5218,10 +5259,20 @@ components:
       description: 도감 정보. 사용자가 가졌는지와 무관한 마스터 데이터입니다
       required: [gardenObjectId, name, type, maxStage]
       properties:
-        gardenObjectId: { type: integer, format: int64 }
-        name: { type: string }
+        gardenObjectId:
+          type: integer
+          format: int64
+          description: |
+            환경마다 값이 달라질 수 있는 자동증가값입니다 — 이미지 매핑 키로 쓰지
+            마세요(ADR-067). 매핑은 `name`으로 합니다.
+        name:
+          type: string
+          description: 유니크합니다. 앱이 이 값으로 내장된 이미지를 매핑합니다(ADR-067)
         type: { $ref: '#/components/schemas/GardenObjectType' }
-        imageUrl: { type: [string, 'null'], format: uri }
+        imageUrl:
+          type: [string, 'null']
+          format: uri
+          description: 지금은 항상 `null`입니다 — 이미지는 서버가 아니라 앱에 내장됩니다(ADR-067)
         maxStage: { type: integer, minimum: 1, description: 더 자랄 수 없는 단계 }
         region:
           oneOf:
@@ -5235,6 +5286,10 @@ components:
       properties:
         objects:
           type: array
+          description: |
+            해금한 순서(오래된 순)로 정렬돼 있습니다. `positionX`/`positionY`가 `null`인
+            동안은(지금 항상 그렇습니다) 이 순서 그대로 정해진 자리에 자동 배치하면
+            됩니다(ADR-066).
           items: { $ref: '#/components/schemas/UserGardenObject' }
         unlockedCount: { type: integer, description: 해금한 오브젝트 수 }
         totalCount: { type: integer, description: 도감 전체 오브젝트 수 }
@@ -5246,8 +5301,13 @@ components:
         userGardenObjectId: { type: integer, format: int64 }
         gardenObject: { $ref: '#/components/schemas/GardenObject' }
         stage: { type: integer, minimum: 1, description: 현재 성장 단계 }
-        positionX: { type: [integer, 'null'], description: 정원 안 배치 좌표 }
-        positionY: { type: [integer, 'null'] }
+        positionX:
+          type: [integer, 'null']
+          description: |
+            정원 안 배치 좌표. 지금은 항상 `null`입니다 — 자리를 직접 정하는 "꾸미기"
+            기능은 2차 범위입니다(ADR-066). `null`이면 앱이 `Garden.objects` 배열
+            순서(이미 해금한 순서) 그대로 정해둔 자리에 자동 배치해야 합니다.
+        positionY: { type: [integer, 'null'], description: positionX와 같은 규칙입니다(ADR-066) }
         unlockedAt: { type: string, format: date-time }
         lastGrownAt: { type: [string, 'null'], format: date-time }
 

@@ -1,6 +1,6 @@
 # 오류 코드 표 (초안)
 
-> **상태: 유저 스토리 카탈로그(88행) 확정본 기준** · 최종 수정 2026-09-07
+> **상태: 유저 스토리 카탈로그(103행) 확정본 기준** · 최종 수정 2026-11-30
 >
 > 이 문서는 `evergardenapi.yaml`을 작성하기 위한 **근거 문서**입니다.
 > API 명세는 여기 있는 코드만 사용하며, 여기 없는 코드를 새로 만들지 않습니다.
@@ -81,7 +81,7 @@
 | `REGION_REQUIRED` | 코스 없이 아카이브만 공유하면서 지역을 고르지 않음 | COMM-04 | |
 | `INVALID_UNLOCK_CONDITION` | 타임캡슐 해제 조건이 날짜·위치 중 하나로 정해지지 않음 | TC-01 | |
 | `RESTORE_PERIOD_EXPIRED` | 30일 복구 유예가 지난 계정을 복구하려 함 | AUTH-07 | ADR-054 |
-| `INVALID_MEDIA_FORMAT` | 허용하지 않는 파일 형식 | MEDIA-01 | 사진 JPEG·PNG·HEIC·WEBP / 영상 MP4·MOV |
+| `INVALID_MEDIA_FORMAT` | 허용하지 않는 파일 형식. 프로필 사진에 영상 `mediaId`를 지정해도 같은 코드(ADR-068) | MEDIA-01, ONB-01, MY-02 | 사진 JPEG·PNG·HEIC·WEBP / 영상 MP4·MOV |
 | `MEDIA_TOO_LARGE` | 파일 용량 초과 | MEDIA-01 | 사진 10MB · 영상 200MB(3분) · 1회 20개 |
 | `MEDIA_UPLOAD_INCOMPLETE` | 스토리지에 파일이 올라오지 않은 상태로 업로드 완료를 통보함 | MEDIA-01 | presigned URL 방식(ADR-023) |
 | `LOCATION_MISMATCH` | 보낸 좌표가 인증하려는 지역에 속하지 않음 | MAP-01, MAP-04 | |
@@ -98,7 +98,8 @@
 > 단말이 좌표와 함께 보내는 정확도(iOS `horizontalAccuracy`, Android `getAccuracy()`)를 씁니다.
 > **이 값은 GPS 조작을 막지 못합니다** — 정확도 자체도 단말이 보내는 값이라 함께 조작됩니다.
 > 지하철역처럼 위치가 부정확하게 잡히는 환경을 걸러내는 용도이며,
-> 실질적인 어뷰징 방지는 `REGION_VISIT_COOLDOWN`(일주일)이 담당합니다.
+> 실질적인 어뷰징 방지는 ADR-018(7일 쿨다운)이 담당합니다 — 쿨다운은 오류 코드가
+> 아닙니다(7절 참고).
 
 ---
 
@@ -120,7 +121,7 @@
 | 코드 | 상황 | 근거 | 비고 |
 |---|---|---|---|
 | `FORBIDDEN` | 분류되지 않은 권한 거부 | COMMON-03 | **예비용.** 명세의 어느 오퍼레이션도 선언하지 않습니다 |
-| `NOT_RESOURCE_OWNER` | 남의 일정·아카이브·게시물·댓글·타임캡슐을 수정하거나 삭제 | COMMON-03 | |
+| `NOT_RESOURCE_OWNER` | 남의 일정·아카이브·게시물·댓글·타임캡슐·미디어를 수정하거나 삭제(남의 사진을 프로필로 지정하는 것도 포함, ADR-068) | COMMON-03, ONB-01, MY-02 | |
 | `NOT_COLLABORATOR` | 초대받은 적 없거나 이미 나간 사용자가 수락·거절·나가기를 시도 | ARCH-11, ARCH-13, ARCH-18 | |
 | `COLLABORATION_CLOSED` | 종료된 공동 편집 아카이브를 **편집** 시도 | ARCH-14 | 조회는 통과 — ARCH-14 결과 칸에 명문화됨 |
 | `USER_BLOCKED` | 차단된 회원의 요청 | ADMIN-05, ADMIN-10 | `details.reason`, `details.blockedAt` |
@@ -237,6 +238,6 @@
 | `LOCATION_ACCURACY_TOO_LOW` | ADR-016 (임계값 100m) |
 | `COLLABORATION_CLOSED` | ADR-017 (종료 후 조회 허용) |
 | `409` 계열 전반 | ADR-006 (중복은 DB 제약으로 차단) |
-| `NICKNAME_DUPLICATED` (미채택) | ADR 문서 D절 — 닉네임 중복 허용 여부 미정 |
+| `NICKNAME_DUPLICATED` | ADR-025 (닉네임 중복 비허용, `users.nickname` UNIQUE) |
 
-**총 53개 코드** — 400: 11 · 401: 6 · 403: 7 · 404: 15 · 409: 13 · 500·503: 2
+**총 55개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 15 · 409: 13 · 500·503: 2

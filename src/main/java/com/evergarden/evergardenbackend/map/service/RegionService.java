@@ -32,11 +32,15 @@ public class RegionService {
      * 지도에서 지역을 눌렀을 때 보여줄 정보(MAP-03). {@code availableGardenObjects}는
      * 그 지역 전용 오브젝트만 담는다 — 공통(지역 없음) 오브젝트는 이 지역을 다녀와서
      * 얻는 게 아니라서 "이 지역에서 얻을 수 있는" 목록에 넣지 않는다.
+     *
+     * <p>{@code regionCode}가 시군구여도 {@link Region#sido()}로 시/도까지 올려서 찾는다
+     * (ADR-065) — 오브젝트는 시/도 단위로 등록되므로, 그대로 찾으면 실제 방문 보상
+     * ({@code RegionVisitService.applyReward}과 같은 기준)과 결과가 어긋난다.
      */
     public RegionDetail getRegion(Long userId, String regionCode) {
         Region region = findRegion(regionCode);
         RegionVisitStatus status = regionVisitService.getStatus(userId, region);
-        List<GardenObjectResponse> objects = gardenObjectRepository.findByRegion_Code(regionCode).stream()
+        List<GardenObjectResponse> objects = gardenObjectRepository.findByRegion_Code(region.sido().getCode()).stream()
                 .map(GardenObjectResponse::of).toList();
         return new RegionDetail(
                 region.getCode(), region.getName(), region.getLevel(),

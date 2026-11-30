@@ -83,7 +83,7 @@ class PostServiceTest {
     private final TripMapper tripMapper = mock(TripMapper.class);
     private final ArchiveMapper archiveMapper = mock(ArchiveMapper.class);
     private final MediaMapper mediaMapper = mock(MediaMapper.class);
-    private final PostMapper postMapper = new PostMapper();
+    private final PostMapper postMapper = new PostMapper(mediaMapper);
 
     private final PostService postService = new PostService(
             postRepository, postRegionRepository, postLikeRepository, tripRepository, archiveRepository,

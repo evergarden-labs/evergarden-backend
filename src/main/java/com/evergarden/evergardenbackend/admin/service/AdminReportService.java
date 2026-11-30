@@ -13,6 +13,7 @@ import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.global.security.RefreshTokenStore;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.notification.entity.NotificationType;
 import com.evergarden.evergardenbackend.notification.service.NotificationService;
 import com.evergarden.evergardenbackend.report.entity.Report;
@@ -58,9 +59,16 @@ public class AdminReportService {
     private final SanctionRepository sanctionRepository;
     private final RefreshTokenStore refreshTokenStore;
     private final NotificationService notificationService;
+    private final MediaMapper mediaMapper;
 
     public Page<AdminReportSummary> listReports(ReportStatus status, Pageable pageable) {
-        return reportRepository.search(status, pageable).map(AdminReportSummary::of);
+        return reportRepository.search(status, pageable).map(this::toSummary);
+    }
+
+    private AdminReportSummary toSummary(Report report) {
+        return AdminReportSummary.of(report,
+                mediaMapper.presignProfileUrl(report.getTargetUser().getProfileMedia()),
+                mediaMapper.presignProfileUrl(report.getReporter().getProfileMedia()));
     }
 
     public AdminReportDetail getReportDetail(Long reportId) {
@@ -134,7 +142,9 @@ public class AdminReportService {
 
     private AdminReportDetail buildDetail(Report report) {
         TargetContent target = resolveTarget(report.getTargetType(), report.getTargetId());
-        return AdminReportDetail.of(report, target.content(), target.deleted());
+        return AdminReportDetail.of(report, target.content(), target.deleted(),
+                mediaMapper.presignProfileUrl(report.getTargetUser().getProfileMedia()),
+                mediaMapper.presignProfileUrl(report.getReporter().getProfileMedia()));
     }
 
     /**

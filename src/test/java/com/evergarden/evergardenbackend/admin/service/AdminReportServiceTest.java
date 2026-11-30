@@ -20,6 +20,7 @@ import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.global.security.RefreshTokenStore;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.notification.entity.NotificationType;
 import com.evergarden.evergardenbackend.notification.service.NotificationService;
 import com.evergarden.evergardenbackend.report.entity.Report;
@@ -54,9 +55,10 @@ class AdminReportServiceTest {
     private final SanctionRepository sanctionRepository = mock(SanctionRepository.class);
     private final RefreshTokenStore refreshTokenStore = mock(RefreshTokenStore.class);
     private final NotificationService notificationService = mock(NotificationService.class);
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
     private final AdminReportService service = new AdminReportService(reportRepository, adminRepository,
             userRepository, postRepository, commentRepository, sanctionRepository, refreshTokenStore,
-            notificationService);
+            notificationService, mediaMapper);
 
     private User reporter;
     private User targetUser;

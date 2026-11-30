@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.dto.MyProfile;
 import com.evergarden.evergardenbackend.user.dto.ProfileUpdateRequest;
 import com.evergarden.evergardenbackend.user.entity.User;
@@ -24,7 +26,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 class OnboardingServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
-    private final OnboardingService service = new OnboardingService(userRepository);
+    private final ProfileMediaResolver profileMediaResolver = mock(ProfileMediaResolver.class);
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
+    private final OnboardingService service =
+            new OnboardingService(userRepository, profileMediaResolver, mediaMapper);
 
     private User newUser() {
         User user = User.builder().nickname("여행자1234").build();
@@ -38,10 +43,13 @@ class OnboardingServiceTest {
     @DisplayName("닉네임을 보내면 그 값으로 온보딩을 완료한다")
     void 완료_닉네임있음() {
         User user = newUser();
+        Media media = mock(Media.class);
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(userRepository.saveAndFlush(user)).willReturn(user);
+        given(profileMediaResolver.resolve(1L, 10L)).willReturn(media);
+        given(mediaMapper.presignProfileUrl(media)).willReturn("http://img");
 
-        MyProfile result = service.completeOnboarding(1L, new ProfileUpdateRequest("새닉네임", "http://img"));
+        MyProfile result = service.completeOnboarding(1L, new ProfileUpdateRequest("새닉네임", 10L));
 
         assertThat(result.nickname()).isEqualTo("새닉네임");
         assertThat(result.profileImageUrl()).isEqualTo("http://img");
@@ -53,10 +61,13 @@ class OnboardingServiceTest {
     @DisplayName("닉네임을 안 보내면 가입 시점의 자동 생성 닉네임을 그대로 둔다")
     void 완료_닉네임없음_기존값유지() {
         User user = newUser();
+        Media media = mock(Media.class);
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(userRepository.saveAndFlush(user)).willReturn(user);
+        given(profileMediaResolver.resolve(1L, 10L)).willReturn(media);
+        given(mediaMapper.presignProfileUrl(media)).willReturn("http://img");
 
-        MyProfile result = service.completeOnboarding(1L, new ProfileUpdateRequest(null, "http://img"));
+        MyProfile result = service.completeOnboarding(1L, new ProfileUpdateRequest(null, 10L));
 
         assertThat(result.nickname()).isEqualTo("여행자1234");
         assertThat(result.profileImageUrl()).isEqualTo("http://img");

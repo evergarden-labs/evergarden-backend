@@ -14,6 +14,8 @@ import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.map.repository.RegionVisitAggregate;
 import com.evergarden.evergardenbackend.map.repository.RegionVisitRepository;
+import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus;
 import com.evergarden.evergardenbackend.timecapsule.repository.TimeCapsuleRepository;
 import com.evergarden.evergardenbackend.trip.repository.TripRepository;
@@ -39,10 +41,12 @@ class MyPageServiceTest {
     private final GardenService gardenService = mock(GardenService.class);
     private final PostRepository postRepository = mock(PostRepository.class);
     private final TimeCapsuleRepository timeCapsuleRepository = mock(TimeCapsuleRepository.class);
+    private final ProfileMediaResolver profileMediaResolver = mock(ProfileMediaResolver.class);
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
 
     private final MyPageService service = new MyPageService(
             userRepository, archiveRepository, tripRepository, regionVisitRepository,
-            gardenService, postRepository, timeCapsuleRepository);
+            gardenService, postRepository, timeCapsuleRepository, profileMediaResolver, mediaMapper);
 
     private User user() {
         User user = User.builder().nickname("여행자1234").build();
@@ -122,10 +126,13 @@ class MyPageServiceTest {
     @DisplayName("닉네임·프로필이미지를 바꾸고 stats 없이 돌려준다 — 온보딩 완료 처리는 안 한다")
     void 수정_성공() {
         User user = user();
+        Media media = mock(Media.class);
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(userRepository.saveAndFlush(user)).willReturn(user);
+        given(profileMediaResolver.resolve(1L, 10L)).willReturn(media);
+        given(mediaMapper.presignProfileUrl(media)).willReturn("http://img");
 
-        MyProfile result = service.updateMyProfile(1L, new ProfileUpdateRequest("새닉네임", "http://img"));
+        MyProfile result = service.updateMyProfile(1L, new ProfileUpdateRequest("새닉네임", 10L));
 
         assertThat(result.nickname()).isEqualTo("새닉네임");
         assertThat(result.profileImageUrl()).isEqualTo("http://img");

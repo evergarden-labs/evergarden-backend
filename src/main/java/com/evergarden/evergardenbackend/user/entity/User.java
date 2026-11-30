@@ -1,13 +1,17 @@
 package com.evergarden.evergardenbackend.user.entity;
 
 import com.evergarden.evergardenbackend.global.entity.BaseTimeEntity;
+import com.evergarden.evergardenbackend.media.entity.Media;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
@@ -35,8 +39,10 @@ public class User extends BaseTimeEntity {
     @Column(nullable = false, length = 20, unique = true)
     private String nickname;
 
-    @Column(name = "profile_image_url")
-    private String profileImageUrl;
+    /** URL이 아니라 Media 참조다(ADR-068) — presigned URL을 그대로 저장하면 금방 못 쓴다(ADR-056). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "profile_media_id")
+    private Media profileMedia;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -54,18 +60,17 @@ public class User extends BaseTimeEntity {
     private LocalDateTime withdrawnAt;
 
     @Builder
-    private User(String nickname, String profileImageUrl) {
+    private User(String nickname) {
         this.nickname = nickname;
-        this.profileImageUrl = profileImageUrl;
         this.status = UserStatus.ACTIVE;
         this.validReportCount = 0;
         this.onboardingCompleted = false;
     }
 
     /** 온보딩에서 닉네임과 프로필을 정하고 완료 처리한다(ONB-01). */
-    public void completeOnboarding(String nickname, String profileImageUrl) {
+    public void completeOnboarding(String nickname, Media profileMedia) {
         this.nickname = nickname;
-        this.profileImageUrl = profileImageUrl;
+        this.profileMedia = profileMedia;
         this.onboardingCompleted = true;
     }
 
@@ -79,12 +84,12 @@ public class User extends BaseTimeEntity {
      *
      * <p>온보딩 완료 처리는 하지 않는다. 초기 설정과 프로필 수정은 별개다(ADR-021).
      */
-    public void updateProfile(String nickname, String profileImageUrl) {
+    public void updateProfile(String nickname, Media profileMedia) {
         if (nickname != null) {
             this.nickname = nickname;
         }
-        if (profileImageUrl != null) {
-            this.profileImageUrl = profileImageUrl;
+        if (profileMedia != null) {
+            this.profileMedia = profileMedia;
         }
     }
 

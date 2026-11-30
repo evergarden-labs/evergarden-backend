@@ -3,6 +3,7 @@ package com.evergarden.evergardenbackend.archive.websocket;
 import com.evergarden.evergardenbackend.archive.dto.CollaboratorResponse;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
 import com.evergarden.evergardenbackend.global.security.StompPrincipal;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,6 +30,7 @@ public class ArchiveEditorPresenceListener {
     private final ArchiveEditorRegistry registry;
     private final ArchiveRealtimeMessenger messenger;
     private final ArchiveCollaboratorRepository collaboratorRepository;
+    private final MediaMapper mediaMapper;
 
     @EventListener
     public void onSubscribe(SessionSubscribeEvent event) {
@@ -60,7 +62,7 @@ public class ArchiveEditorPresenceListener {
             return;
         }
         collaboratorRepository.findByArchive_IdAndUser_IdWithUser(archiveId, userId)
-                .map(CollaboratorResponse::of)
+                .map(c -> CollaboratorResponse.of(c, mediaMapper.presignProfileUrl(c.getUser().getProfileMedia())))
                 .ifPresent(payload -> messenger.send(archiveId, userId, "editor.joined", payload));
     }
 

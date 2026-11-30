@@ -236,9 +236,11 @@ API는 이를 `deletedShare` 배열로 내려보냅니다.
 
 ---
 
-### ADR-018 · 같은 지역 재인증 쿨다운은 7일
+### ADR-018 · 같은 지역(시/도 기준) 재인증 쿨다운은 7일
 
 **이유** — 같은 지역 재인증으로 식물이 자라므로(GARDEN-02) 상한이 없으면 무한 성장합니다.
+"같은 지역"은 시/도 기준입니다(ADR-065) — 종로구와 강남구를 같은 주에 가도 둘 다
+서울이라 식물은 한 번만 자랍니다.
 `user_garden_objects.last_grown_at` 기준으로 판정하되, 아직 한 번도 안 자랐으면(`null`)
 `unlocked_at`(해금 시각)부터 잰다 — 안 그러면 해금 직후 바로 재인증했을 때 쿨다운 없이
 곧장 자라버린다. 다음 인증 가능 시각은 에러가 아니라 `VisitReward.nextAvailableAt`
@@ -1075,6 +1077,131 @@ ADR-010에 따라 서버는 앱이 보낸 소셜 액세스 토큰을 제공자 A
 
 ---
 
+### ADR-065 · 지역 전용 정원 오브젝트는 시/도 단위로 지역당 하나다
+
+`garden_objects.region_code`에 유니크 제약을 추가합니다(마이그레이션 V9). 공통 오브젝트
+(`region_code IS NULL`)는 PostgreSQL이 NULL을 서로 다른 값으로 취급해 이 제약 밖이라
+여러 개 그대로 허용됩니다.
+
+**지역 단위는 시/도다** — `regions` 테이블엔 시/도(`SIDO`)와 시군구(`SIGUNGU`) 둘 다
+들어있는데, 지역 전용 오브젝트는 시/도 단위로 설계됐습니다. 그래서
+`garden_objects.region_code`엔 시/도 코드만 넣습니다(DB가 레벨까지 강제하진 않으니
+운영 입력 시 주의가 필요합니다).
+
+**근데 방문 인증은 시군구로 판정되는 경우가 더 많다** — `region_visits.region_code`는
+`RegionDeterminationService`가 콘텐츠랩에서 가장 가까운 관광지의 지역코드를 그대로 쓴
+값인데, 대부분의 관광지가 시군구 코드를 갖고 있어 시군구로 판정되는 쪽이 흔합니다.
+이 값을 그대로 `garden_objects.region_code`와 매칭하면, 시/도에 등록된 오브젝트가
+영영 안 뽑힙니다 — "서울"에 식물을 등록해도 방문 인증은 "종로구"로 찍혀서 매칭이
+안 되는 식입니다.
+
+**해결** — `Region.sido()`를 추가해 이미 시/도면 자기 자신, 시군구면 `parent`를
+돌려줍니다. 오브젝트를 찾는 두 곳(`RegionVisitService.applyReward`,
+`RegionService.getRegion`)이 전달받은 지역을 그대로 안 쓰고 `sido()`로 올려서 찾도록
+고쳤습니다. `region_visits.region_code` 자체(방문 기록)는 그대로 시군구 정밀도를
+유지합니다 — 보상 판정 시점에만 시/도로 정규화합니다.
+
+**이유(유니크 제약)** — 지역 방문 인증 보상 로직(`RegionVisitService.applyReward`,
+GARDEN-02)이 `findByRegion_Code(...).stream().findFirst()`로 그 지역의 오브젝트 중
+하나만 골라 해금·성장시킵니다. DB가 지역당 여러 개를 막지 않는 채로 두면, 실수로
+같은 지역에 오브젝트를 두 개 넣었을 때 어느 게 뽑힐지 보장이 없는 채로 조용히
+동작합니다. `RegionDetail.availableGardenObjects`가 명세상 배열로 선언돼 있어
+"지역당 여러 개"도 가능한 것처럼 보이지만, 실제로 그걸 처리하는 로직이 없어 지금
+단계에서는 "지역당 하나"로 명확히 하는 쪽을 선택합니다. 배열 스키마 자체는 바꾸지
+않습니다 — 항상 0개 또는 1개가 담기는 배열로 남습니다.
+
+**영향** — GARDEN-01·GARDEN-02·MAP-03 / `garden_objects` 테이블(마이그레이션 V9) /
+`Region.sido()` / `RegionVisitService.applyReward()` / `RegionService.getRegion()`
+
+---
+
+### ADR-066 · 정원 배치는 해금 순서 기준 자동 배치다. 꾸미기는 2차
+
+`positionX`/`positionY`가 `null`이면, 앱이 정해둔 자리(슬롯)에 `GET /garden` 응답의
+`objects` 배열 순서대로 자동 배치합니다. 그 순서는 이미 해금한 순(`unlockedAt` 오름차순,
+`UserGardenObjectRepository.findByUser_IdOrderByUnlockedAtAsc`)이라 추가 계산이 필요
+없습니다. 사용자가 직접 자리를 옮기는 "꾸미기" 기능은 2차 범위입니다.
+
+**자리 개수는 시/도 수만큼이면 충분하다** — 지역 전용 오브젝트는 시/도 단위로
+지역당 하나라(ADR-065) 최대 시/도 수를 넘지 않습니다. 실제로 동기화해보니(2026-11-30)
+콘텐츠랩 기준 시/도가 **16개**였습니다 — 광주광역시·전라남도가 "전남광주통합특별시"
+하나로 들어옵니다. 이 숫자는 콘텐츠랩이 주는 실제 행정구역 데이터에 달려있어
+바뀔 수 있으니, 고정값 "17"로 가정하지 않습니다. 다만 공통 오브젝트(`region_code
+IS NULL`)는 ADR-065에서도 여러 개를 허용해뒀으므로, 나중에 공통 오브젝트를 추가하면
+해금 가능한 오브젝트 총수가 이 수를 넘을 수 있습니다 — 그때 자리 규칙(슬롯을 늘릴지,
+스크롤을 둘지 등)을 다시 정합니다.
+
+**이유** — 이건 원래 디자인에서만 정해져 있던 내용이라, 앱 개발자가 명세만 보고는
+"`positionX`/`positionY`가 둘 다 `null`인데 그럼 뭘 어디에 그려야 하나"를 알 수 없었습니다.
+`UserGardenObject.moveTo()`(자리 옮기기)와 그 값을 설정할 오퍼레이션이 코드에 이미
+준비는 돼 있지만, 2차 범위라 지금은 호출하는 곳이 없습니다 — 그래서 "일단은 null이면
+자동 배치"라는 1차 범위의 계약을 명시적으로 남깁니다.
+
+**영향** — GARDEN-01 / `Garden`·`UserGardenObject` 스키마에 설명 보강 /
+`UserGardenObject.moveTo()`(2차 범위로 보류, 지금은 호출되지 않음)
+
+---
+
+### ADR-067 · 정원 오브젝트 이미지는 앱에 내장한다. `imageUrl`은 안 쓴다
+
+`GardenObject.imageUrl`은 계속 `null`로 둡니다. 식물·오브젝트 그림은 서버가 URL로
+내려주는 대신 **앱 asset으로 내장**하고, 앱이 `GardenObject.name`을 키로 로컬
+이미지를 매핑합니다.
+
+**이유** — 16개(시/도 수, ADR-065·ADR-066)로 고정된, 디자인 때 한 번 정해지는
+아이콘 세트입니다. 사용자가 올리는 사진(ADR-023, presigned URL)과 성격이 달라
+서버가 호스팅할 이유가 없고, 지금은 이걸 올릴 관리자 도구도 없습니다. 대가는
+그림을 바꾸거나 추가할 때 앱 업데이트가 필요하다는 것인데, 자주 바뀔 콘텐츠가
+아니라 받아들입니다. 나중에 시즌 콘텐츠처럼 자주 교체해야 하면 그때 다시 봅니다.
+
+**매핑 키는 `gardenObjectId`가 아니라 `name`이다** — `gardenObjectId`는 환경마다
+(로컬·스테이징·운영, 또는 시딩을 다시 돌릴 때) 값이 달라질 수 있는 자동증가값이라
+앱이 하드코딩하기에 위험합니다. `name`은 저희가 직접 정하는 문자열이라 안정적이지만,
+겹치면 매핑이 깨지므로 `garden_objects.name`에 유니크 제약을 추가합니다
+(마이그레이션 V10).
+
+**영향** — GARDEN-01 / `garden_objects` 테이블(마이그레이션 V10) /
+`GardenObject.name`·`imageUrl` 명세 설명 보강
+
+---
+
+### ADR-068 · 프로필 사진은 URL이 아니라 Media 참조로 저장한다
+
+`users.profile_image_url`(TEXT)을 없애고 `users.profile_media_id`(→ `media.id`)로
+바꿉니다(마이그레이션 V11). `ProfileUpdateRequest.profileImageUrl`도 `profileMediaId`로
+바뀝니다 — 클라이언트는 `POST /media/upload-urls`·`/complete`로 먼저 올린 사진의
+`mediaId`를 보냅니다. 조회(`MyProfile`·`PublicProfile`·`Author`·`Collaborator` 등
+프로필 사진이 나오는 모든 응답)는 `media`와 똑같이 presigned GET으로 그때그때
+URL을 만듭니다(`MediaMapper.presignProfileUrl()`).
+
+**이유** — ADR-056이 "presigned URL은 발급 순간부터 만료 카운트다운이 시작돼
+DB에 박아두면 금방 못 쓴다"고 이미 정했는데, `users.profile_image_url`만 이 규칙을
+안 따르고 클라이언트가 보낸 URL을 그대로 저장하고 있었습니다. `media` 테이블이
+이미 아카이브·타임캡슐이 함께 쓰는 범용 엔티티라(업로드 완료 검증·소유자 확인·
+썸네일까지 전부 갖춰져 있음), 프로필 사진도 새 메커니즘을 만들지 않고 이걸
+재사용합니다.
+
+**검증은 `ArchiveItemService.addItems()`와 같은 패턴이다** — `ProfileMediaResolver`가
+`mediaId`로 찾은 `Media`가 `READY`이고 본인이 올린 것인지 확인합니다. 아니면 각각
+`MEDIA_NOT_FOUND`·`NOT_RESOURCE_OWNER`입니다. **영상은 프로필로 쓸 수 없습니다** —
+`type`이 `IMAGE`가 아니면 업로드 형식 검증과 같은 코드인 `INVALID_MEDIA_FORMAT`을
+재사용합니다(새 코드를 안 만듦). `completeOnboarding`(ONB-01)·`updateMyProfile`
+(MY-02)이 이 검증을 공유합니다.
+
+**영향이 생각보다 넓었다** — `User.profileImageUrl`을 지우자 `Author`(댓글·게시물
+작성자)·`CollaboratorResponse`(아카이브 공동 편집자)·`AdminReportSummary`·
+`AdminReportDetail`(신고 대상·신고자)까지 전부 이 컬럼을 그대로 복사해 쓰고 있어서
+같이 고쳐야 했습니다. 이 레코드들의 `profileImageUrl`은 이제 호출하는 쪽이
+`MediaMapper.presignProfileUrl()`로 미리 구해서 넘겨야 합니다 — 레코드 자체는
+Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
+
+**영향** — MY-01·MY-02·ONB-01·COMM-11·COMM-14·ARCH-10·ARCH-11·ADMIN-14·ADMIN-15 /
+`users` 테이블(마이그레이션 V11) / `ProfileMediaResolver`(신규) /
+`MediaMapper.presignProfileUrl()`(신규) / `Author`·`CollaboratorResponse`·
+`AdminReportSummary`·`AdminReportDetail`의 `of()` 시그니처 변경
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.
@@ -1082,18 +1209,3 @@ ADR-010에 따라 서버는 앱이 보낸 소셜 액세스 토큰을 제공자 A
 | 항목 | 무엇이 걸려 있나 | 결정 주체 |
 |---|---|---|
 | 개인정보 보관·파기 범위 | 30일 유예와 익명화까지는 정했습니다(ADR-054). 법령상 보관 의무 정보와 익명화 후 남길 범위가 미정입니다 (AUTH-04) | 법무 |
-
-### 플래너 도메인에서 새로 드러난 미정 항목 (2026-09-07)
-
-| 항목 | 무엇이 걸려 있나 | 결정 주체 |
-|---|---|---|
-
-### 플래너 도메인에서 새로 드러난 미정 항목 (2026-09-18)
-
-| 항목 | 무엇이 걸려 있나 | 결정 주체 |
-|---|---|---|
-
-### 아카이브 · 지도 · 정원에서 드러난 미정 항목 (2026-09-07)
-
-| 항목 | 무엇이 걸려 있나 | 결정 주체 |
-|---|---|---|

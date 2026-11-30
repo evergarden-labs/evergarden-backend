@@ -122,9 +122,14 @@ public class RegionVisitService {
      * (쿨다운 중·이미 최대 단계·경합에서 짐) {@code COOLDOWN} — "이미 최대 단계"를 위한
      * 별도 상태가 명세에 없어 같은 코드로 합쳤다(이땐 {@code nextAvailableAt}이
      * {@code null}이라 "다음이 없다"는 뜻으로 구분된다).
+     *
+     * <p>오브젝트를 찾을 때는 {@code region} 그대로가 아니라 {@link Region#sido()}로
+     * 시/도까지 올려서 찾는다(ADR-065) — 방문 인증 자체는 시군구로 판정되는 경우가
+     * 많은데, 지역 전용 오브젝트는 시/도 단위로 등록돼 있어서다.
      */
     private RewardOutcome applyReward(User user, Region region, LocalDateTime now) {
-        Optional<GardenObject> assigned = gardenObjectRepository.findByRegion_Code(region.getCode()).stream().findFirst();
+        Region sido = region.sido();
+        Optional<GardenObject> assigned = gardenObjectRepository.findByRegion_Code(sido.getCode()).stream().findFirst();
         if (assigned.isEmpty()) {
             return new RewardOutcome(RewardStatus.NONE, null, null, null, null);
         }

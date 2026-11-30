@@ -26,7 +26,8 @@ import org.springframework.web.client.RestClient;
 /**
  * 한국관광공사 국문 관광정보 서비스(KorService2) 호출({@code docs/place-data-sync.md} 2절).
  *
- * <p>법정동코드 조회({@code ldongCode2})는 시/도 전체 17개, 시군구도 시/도당
+ * <p>법정동코드 조회({@code ldongCode2})는 시/도 전체가 몇십 개 수준(실측 2026-11-30
+ * 기준 16개 — 고정값이 아니라 콘텐츠랩이 주는 그대로다), 시군구도 시/도당
  * 많아야 수십 개라 페이지네이션 없이 한 번에 받는다. 지역기반 관광정보 조회
  * ({@code areaBasedList2})는 건수가 많아 호출하는 쪽이 페이지를 넘겨가며 불러야 한다.
  *
@@ -54,7 +55,7 @@ public class TourApiClient {
     private final RestClient tourApiRestClient;
     private final TourApiProperties tourApiProperties;
 
-    /** 법정동 시/도 전체 목록(17개). */
+    /** 법정동 시/도 전체 목록. 개수는 콘텐츠랩이 주는 그대로다(실측 2026-11-30 기준 16개). */
     public List<RegionCode> fetchProvinces() {
         TourApiEnvelope<RegionCode> envelope = tourApiRestClient.get()
                 .uri(ldongCodeUri(""))

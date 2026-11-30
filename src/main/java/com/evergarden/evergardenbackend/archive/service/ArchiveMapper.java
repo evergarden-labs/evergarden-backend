@@ -35,7 +35,7 @@ public class ArchiveMapper {
                 .map(item -> toItemResponse(archive, item))
                 .toList();
         List<CollaboratorResponse> collaboratorResponses = collaborators.stream()
-                .map(CollaboratorResponse::of)
+                .map(this::toCollaboratorResponse)
                 .toList();
         return new ArchiveDetail(
                 archive.getId(), archive.getTitle(), archive.getTheme(), archive.getPrimaryColor(),
@@ -60,6 +60,11 @@ public class ArchiveMapper {
         }
         MediaResponse media = mediaMapper.toResponse(cover.getMedia());
         return media.thumbnailUrl() != null ? media.thumbnailUrl() : media.url();
+    }
+
+    private CollaboratorResponse toCollaboratorResponse(ArchiveCollaborator collaborator) {
+        return CollaboratorResponse.of(
+                collaborator, mediaMapper.presignProfileUrl(collaborator.getUser().getProfileMedia()));
     }
 
     private CollaboratorRole myRole(Archive archive, Long viewerId) {

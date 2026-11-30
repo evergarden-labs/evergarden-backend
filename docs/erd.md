@@ -1,6 +1,6 @@
 # ERD
 
-> 최종 수정 2026-09-29 · 근거 문서 5종 중 하나
+> 최종 수정 2026-11-30 · 근거 문서 5종 중 하나
 >
 > 테이블 25개. 모든 테이블은 `created_at`·`updated_at`을 가지며 아래 표에서는 생략했습니다
 > (`post_likes`처럼 수정될 일이 없는 테이블은 `created_at`만).
@@ -22,7 +22,7 @@
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
 | `nickname` | VARCHAR(20) | UK | N | 한글·영문·숫자만 (ADR-053) · 중복 불가 (ADR-025) · 건너뛴 사용자는 여행자+숫자 (ADR-050) |
-| `profile_image_url` | TEXT |  | Y |  |
+| `profile_media_id` | BIGINT | FK | Y | → media. URL이 아니라 참조다 — presigned GET으로 그때그때 URL을 만든다(ADR-068·ADR-056) |
 | `status` | VARCHAR(20) |  | N | ACTIVE / WARNED / BLOCKED / WITHDRAWN |
 | `valid_report_count` | INT |  | N | 유효 판정된 누적 신고. 1이면 경고, 3이면 차단 (ADMIN-10) |
 | `onboarding_completed` | BOOLEAN |  | N | 기본값 false |
@@ -116,7 +116,7 @@
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
 | `user_id` | BIGINT | FK | N | → users |
-| `region_code` | VARCHAR(10) | FK | N | → regions |
+| `region_code` | VARCHAR(10) | FK | N | → regions. 시/도·시군구 둘 다 올 수 있다 — 콘텐츠랩이 준 가장 가까운 관광지 기준이라 시군구가 더 흔하다. 정원 오브젝트 매칭은 이 값을 그대로 안 쓰고 `Region.sido()`로 시/도까지 올려서 한다(ADR-065) |
 | `lat` | NUMERIC(10,7) |  | N | 인증 시점 좌표. 어뷰징 조사 근거 |
 | `lng` | NUMERIC(10,7) |  | N |  |
 | `accuracy_meters` | NUMERIC(6,1) |  | Y | 단말이 보낸 정확도. 100m 초과면 거절 (ADR-016) |
@@ -128,11 +128,11 @@
 | 컬럼 | 타입 | 키 | NULL | 비고 |
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | N |  |
-| `region_code` | VARCHAR(10) | FK | Y | → regions. 지역 전용이면 지정, 공통이면 NULL |
-| `name` | VARCHAR(50) |  | N |  |
+| `region_code` | VARCHAR(10) | FK,UK | Y | → regions. 지역 전용이면 **반드시 시/도 코드**(시군구 아님), 공통이면 NULL. 지역당 하나(ADR-065) — NULL(공통)끼리는 UK 대상이 아니라 여러 개 허용. 시군구 코드를 넣으면 영영 안 뽑힌다 — DB가 막아주지 않으니 운영 입력 시 주의 필요 |
+| `name` | VARCHAR(50) | UK | N | 앱이 이 값으로 내장 이미지를 매핑한다 — gardenObjectId(자동증가)는 환경마다 달라질 수 있어 매핑 키로 못 쓴다(ADR-067) |
 | `type` | VARCHAR(10) |  | N | PLANT / OBJECT |
 | `max_stage` | SMALLINT |  | N | 더 자랄 수 없는 단계 |
-| `image_url` | TEXT |  | Y |  |
+| `image_url` | TEXT |  | Y | 지금은 항상 NULL — 이미지는 서버가 아니라 앱에 내장(ADR-067) |
 
 ## `user_garden_objects` · 해금하고 키운 것
 
@@ -142,8 +142,8 @@
 | `user_id` | BIGINT | FK | N | → users |
 | `garden_object_id` | BIGINT | FK | N | → garden_objects |
 | `stage` | SMALLINT |  | N | 현재 성장 단계. 기본값 1 |
-| `position_x` | SMALLINT |  | Y | 정원 안 배치 좌표 |
-| `position_y` | SMALLINT |  | Y |  |
+| `position_x` | SMALLINT |  | Y | 정원 안 배치 좌표. null이면 해금 순서대로 자동 배치, 꾸미기는 2차 (ADR-066) |
+| `position_y` | SMALLINT |  | Y | position_x와 같은 규칙 (ADR-066) |
 | `unlocked_at` | TIMESTAMPTZ |  | N |  |
 | `last_grown_at` | TIMESTAMPTZ |  | Y | 7일 쿨다운 판정 기준 (ADR-018) |
 | `(user_id, garden_object_id)` | — | UK |  | 같은 식물 두 번 해금 불가 |

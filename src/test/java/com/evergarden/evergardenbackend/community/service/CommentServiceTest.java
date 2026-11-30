@@ -22,6 +22,7 @@ import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.global.response.CursorPage;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import java.util.List;
@@ -40,7 +41,8 @@ class CommentServiceTest {
     private final CommentRepository commentRepository = mock(CommentRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final CommentAccessGuard commentAccessGuard = mock(CommentAccessGuard.class);
-    private final CommentMapper commentMapper = new CommentMapper();
+    private final MediaMapper mediaMapper = mock(MediaMapper.class);
+    private final CommentMapper commentMapper = new CommentMapper(mediaMapper);
 
     private final CommentService commentService = new CommentService(
             postRepository, commentRepository, userRepository, commentAccessGuard, commentMapper);
