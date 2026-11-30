@@ -43,7 +43,7 @@
 
 | 호출 | 파라미터 | 결과 |
 |---|---|---|
-| ① 시/도 목록 | `lDongRegnCd` 생략 | 시/도 17개 (`code`/`name` 페어) |
+| ① 시/도 목록 | `lDongRegnCd` 생략 | 시/도 목록 (`code`/`name` 페어). 실측(2026-11-30) 16개 — 광주광역시·전라남도가 "전남광주통합특별시" 하나로 응답됨. 고정된 17이 아니라 콘텐츠랩이 주는 그대로다 |
 | ② 시군구 목록 | `lDongRegnCd=<시도코드>` + `lDongListYn=Y` | 그 시/도의 시군구 목록 (`lDongRegnCd`/`lDongRegnNm`/`lDongSignguCd`/`lDongSignguNm`) |
 
 요청 파라미터:
@@ -192,7 +192,7 @@ meomul-kyung/back#16) 기준 관광지·문화시설·음식점만 값이 신뢰
 
 ## 3. 카카오 로컬 API — 주소로 좌표 변환
 
-`ldongCode2`가 못 주는 `Region.centerLat`/`centerLng`를 채우는 용도. **최초 1회, 지역명 약 267개(시/도 17 + 시군구 약 250)에 대해서만 돌리는 시딩 작업**이고, 반복 동기화 대상이 아니다.
+`ldongCode2`가 못 주는 `Region.centerLat`/`centerLng`를 채우는 용도. **최초 1회, 지역명 약 285개(실측 2026-11-30 기준 시/도 16 + 시군구 269)에 대해서만 돌리는 시딩 작업**이고, 반복 동기화 대상이 아니다.
 
 - 엔드포인트: `GET https://dapi.kakao.com/v2/local/search/address.json`
 - 인증 헤더: `Authorization: KakaoAK {REST_API_KEY}`

@@ -125,7 +125,7 @@ public class RegionVisitService {
      *
      * <p>오브젝트를 찾을 때는 {@code region} 그대로가 아니라 {@link Region#sido()}로
      * 시/도까지 올려서 찾는다(ADR-065) — 방문 인증 자체는 시군구로 판정되는 경우가
-     * 많은데, 지역 전용 오브젝트는 시/도 17개 기준으로 등록돼 있어서다.
+     * 많은데, 지역 전용 오브젝트는 시/도 단위로 등록돼 있어서다.
      */
     private RewardOutcome applyReward(User user, Region region, LocalDateTime now) {
         Region sido = region.sido();
