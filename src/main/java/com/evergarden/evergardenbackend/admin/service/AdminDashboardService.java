@@ -4,12 +4,18 @@ import com.evergarden.evergardenbackend.admin.dto.AdminDashboard;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.repository.PostRepository;
+import com.evergarden.evergardenbackend.report.entity.Report;
 import com.evergarden.evergardenbackend.report.entity.ReportStatus;
+import com.evergarden.evergardenbackend.report.entity.SanctionType;
 import com.evergarden.evergardenbackend.report.repository.ReportRepository;
+import com.evergarden.evergardenbackend.report.repository.SanctionRepository;
 import com.evergarden.evergardenbackend.trip.repository.TripRepository;
 import com.evergarden.evergardenbackend.user.entity.UserStatus;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,8 +37,14 @@ public class AdminDashboardService {
     private final TripRepository tripRepository;
     private final PostRepository postRepository;
     private final ReportRepository reportRepository;
+    private final SanctionRepository sanctionRepository;
 
     public AdminDashboard getDashboard() {
+        LocalDateTime weekStart = LocalDate.now()
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                .atStartOfDay();
+        LocalDateTime weekEnd = weekStart.plusWeeks(1);
+
         return new AdminDashboard(
                 (int) userRepository.countByStatusNot(UserStatus.WITHDRAWN),
                 (int) userRepository.countByCreatedAtGreaterThanEqual(LocalDate.now().atStartOfDay()),
@@ -40,6 +52,10 @@ public class AdminDashboardService {
                 (int) userRepository.countByStatusIn(List.of(UserStatus.WARNED, UserStatus.BLOCKED)),
                 (int) archiveRepository.count(),
                 (int) tripRepository.count(),
-                (int) postRepository.countByStatus(PostStatus.ACTIVE));
+                (int) postRepository.countByStatus(PostStatus.ACTIVE),
+                reportRepository.findFirstByStatusOrderByCreatedAtAsc(ReportStatus.PENDING)
+                        .map(Report::getCreatedAt)
+                        .orElse(null),
+                (int) sanctionRepository.countByTypeAndCreatedAtBetween(SanctionType.BLOCK, weekStart, weekEnd));
     }
 }

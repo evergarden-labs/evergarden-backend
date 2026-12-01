@@ -6001,6 +6001,13 @@ components:
         totalPostCount:
           type: integer
           description: '**콘텐츠** — 커뮤니티에 올라온 게시물 수. 삭제된 것은 제외'
+        oldestPendingReportAt:
+          type: [string, 'null']
+          format: date-time
+          description: '**운영** — 미처리 신고 중 가장 오래 기다린 것의 접수 시각. 미처리 신고가 없으면 `null`'
+        blockedCountThisWeek:
+          type: integer
+          description: '**운영** — 이번 주(월요일 00:00부터) 차단(`BLOCK`) 제재가 걸린 횟수'
 
     AdminUserSummary:
       type: object

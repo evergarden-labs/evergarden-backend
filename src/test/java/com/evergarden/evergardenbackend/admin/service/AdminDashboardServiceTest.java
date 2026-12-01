@@ -2,6 +2,7 @@ package com.evergarden.evergardenbackend.admin.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
@@ -9,12 +10,17 @@ import com.evergarden.evergardenbackend.admin.dto.AdminDashboard;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.repository.PostRepository;
+import com.evergarden.evergardenbackend.report.entity.Report;
 import com.evergarden.evergardenbackend.report.entity.ReportStatus;
+import com.evergarden.evergardenbackend.report.entity.SanctionType;
 import com.evergarden.evergardenbackend.report.repository.ReportRepository;
+import com.evergarden.evergardenbackend.report.repository.SanctionRepository;
 import com.evergarden.evergardenbackend.trip.repository.TripRepository;
 import com.evergarden.evergardenbackend.user.entity.UserStatus;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -26,12 +32,18 @@ class AdminDashboardServiceTest {
     private final TripRepository tripRepository = mock(TripRepository.class);
     private final PostRepository postRepository = mock(PostRepository.class);
     private final ReportRepository reportRepository = mock(ReportRepository.class);
+    private final SanctionRepository sanctionRepository = mock(SanctionRepository.class);
     private final AdminDashboardService service = new AdminDashboardService(
-            userRepository, archiveRepository, tripRepository, postRepository, reportRepository);
+            userRepository, archiveRepository, tripRepository, postRepository, reportRepository,
+            sanctionRepository);
 
     @Test
     @DisplayName("각 지표를 맞는 필터 조건의 리포지토리 호출로 채운다")
     void 대시보드_조회() {
+        LocalDateTime oldestPendingAt = LocalDateTime.of(2026, 11, 20, 9, 0);
+        Report oldestPending = mock(Report.class);
+        given(oldestPending.getCreatedAt()).willReturn(oldestPendingAt);
+
         given(userRepository.countByStatusNot(UserStatus.WITHDRAWN)).willReturn(100L);
         given(userRepository.countByCreatedAtGreaterThanEqual(any())).willReturn(3L);
         given(reportRepository.countByStatus(ReportStatus.PENDING)).willReturn(5L);
@@ -39,6 +51,10 @@ class AdminDashboardServiceTest {
         given(archiveRepository.count()).willReturn(40L);
         given(tripRepository.count()).willReturn(50L);
         given(postRepository.countByStatus(PostStatus.ACTIVE)).willReturn(200L);
+        given(reportRepository.findFirstByStatusOrderByCreatedAtAsc(ReportStatus.PENDING))
+                .willReturn(Optional.of(oldestPending));
+        given(sanctionRepository.countByTypeAndCreatedAtBetween(eq(SanctionType.BLOCK), any(), any()))
+                .willReturn(2L);
 
         AdminDashboard result = service.getDashboard();
 
@@ -49,5 +65,18 @@ class AdminDashboardServiceTest {
         assertThat(result.totalArchiveCount()).isEqualTo(40);
         assertThat(result.totalTripCount()).isEqualTo(50);
         assertThat(result.totalPostCount()).isEqualTo(200);
+        assertThat(result.oldestPendingReportAt()).isEqualTo(oldestPendingAt);
+        assertThat(result.blockedCountThisWeek()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("미처리 신고가 없으면 oldestPendingReportAt은 null")
+    void 대시보드_미처리신고없음() {
+        given(reportRepository.findFirstByStatusOrderByCreatedAtAsc(ReportStatus.PENDING))
+                .willReturn(Optional.empty());
+
+        AdminDashboard result = service.getDashboard();
+
+        assertThat(result.oldestPendingReportAt()).isNull();
     }
 }

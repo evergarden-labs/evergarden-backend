@@ -65,13 +65,15 @@ class AdminDashboardControllerTest {
     @DisplayName("관리자 토큰으로 조회하면 서비스 결과를 그대로 돌려준다")
     void 대시보드_정상() throws Exception {
         given(adminDashboardService.getDashboard())
-                .willReturn(new AdminDashboard(100, 3, 5, 7, 40, 50, 200));
+                .willReturn(new AdminDashboard(100, 3, 5, 7, 40, 50, 200, null, 2));
         String adminToken = tokenProvider.issueAccessToken(1L, Role.ADMIN);
 
         mvc.perform(get("/admin/dashboard").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalUserCount").value(100))
                 .andExpect(jsonPath("$.data.pendingReportCount").value(5))
+                .andExpect(jsonPath("$.data.oldestPendingReportAt").doesNotExist())
+                .andExpect(jsonPath("$.data.blockedCountThisWeek").value(2))
                 .andExpect(jsonPath("$.meta").isEmpty());
     }
 }
