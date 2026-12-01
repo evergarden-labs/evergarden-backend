@@ -146,7 +146,7 @@ public class TripService {
             List<Map<String, Object>> displacedDays = displacedByDay.entrySet().stream()
                     .<Map<String, Object>>map(e -> Map.of("dayNumber", e.getKey(), "placeCount", e.getValue()))
                     .toList();
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, Map.of("displacedDays", displacedDays));
+            throw new BusinessException(ErrorCode.TRIP_DAYS_HAVE_PLACES, Map.of("displacedDays", displacedDays));
         }
     }
 

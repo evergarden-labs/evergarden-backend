@@ -72,6 +72,7 @@ public enum ErrorCode {
     ALREADY_INVITED(HttpStatus.CONFLICT, "이미 초대한 사용자입니다."),
     ALREADY_COLLABORATOR(HttpStatus.CONFLICT, "이미 참여 중인 아카이브입니다."),
     TRIP_ARCHIVE_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 다른 기록과 연결되어 있습니다."),
+    TRIP_DAYS_HAVE_PLACES(HttpStatus.CONFLICT, "기간을 줄이면 자리가 없어지는 날에 담긴 장소가 있습니다."),
     SOCIAL_ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "이미 가입에 사용된 소셜 계정입니다."),
     ONBOARDING_ALREADY_COMPLETED(HttpStatus.CONFLICT, "이미 초기 설정을 마쳤습니다."),
     NICKNAME_DUPLICATED(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다."),

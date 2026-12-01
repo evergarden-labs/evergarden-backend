@@ -76,7 +76,7 @@
 | 코드 | 상황 | 근거 | 비고 |
 |---|---|---|---|
 | `INVALID_REQUEST` | 필수값 누락, 타입 불일치, 길이 초과 등 일반 검증 실패 | COMMON-01 | `details.fields[]` 사용 |
-| `INVALID_DATE_RANGE` | 시작일이 종료일보다 늦음 | PLAN-01, ARCH-01 | |
+| `INVALID_DATE_RANGE` | 시작일이 종료일보다 늦음 | PLAN-01, PLAN-04, ARCH-01 | |
 | `INVALID_SHARE_TARGET` | 게시물에 코스와 아카이브를 모두 지정하지 않음 | COMM-04 | |
 | `REGION_REQUIRED` | 코스 없이 아카이브만 공유하면서 지역을 고르지 않음 | COMM-04 | |
 | `INVALID_UNLOCK_CONDITION` | 타임캡슐 해제 조건이 날짜·위치 중 하나로 정해지지 않음 | TC-01 | |
@@ -176,6 +176,7 @@
 | `ALREADY_INVITED` | 이미 초대한 사용자를 다시 초대 | ARCH-10 | |
 | `ALREADY_COLLABORATOR` | 이미 참여 중인 아카이브에 다시 참여 | ARCH-11 | |
 | `TRIP_ARCHIVE_ALREADY_LINKED` | 일정 또는 아카이브에 이미 상대가 연결됨 | ARCH-01, ARCH-17 | `archives.trip_id` 유니크 |
+| `TRIP_DAYS_HAVE_PLACES` | 기간을 줄이면 자리가 없어지는 날에 이미 담긴 장소가 있음 | PLAN-04 | `details.displacedDays`(ADR-041) |
 | `SOCIAL_ACCOUNT_ALREADY_LINKED` | 이미 가입에 사용된 소셜 계정 | AUTH-01 | |
 | `ONBOARDING_ALREADY_COMPLETED` | 온보딩을 마친 사용자가 다시 초기 설정 | ONB-01, ONB-02 | |
 | `NICKNAME_DUPLICATED` | 이미 쓰이고 있는 닉네임 | ONB-01, MY-02 | `users.nickname` UNIQUE(ADR-025) |
@@ -240,4 +241,4 @@
 | `409` 계열 전반 | ADR-006 (중복은 DB 제약으로 차단) |
 | `NICKNAME_DUPLICATED` | ADR-025 (닉네임 중복 비허용, `users.nickname` UNIQUE) |
 
-**총 55개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 15 · 409: 13 · 500·503: 2
+**총 56개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 15 · 409: 14 · 500·503: 2

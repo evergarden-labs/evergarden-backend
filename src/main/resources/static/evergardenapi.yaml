@@ -705,8 +705,9 @@ paths:
         일정에 담긴 장소를 고치는 것은 `.../places` 오퍼레이션들입니다.
 
         **기간을 줄여서 갈 곳 없는 장소가 생기면 거부합니다**(ADR-041).
-        `details`에 밀려나는 장소를 담아, 앱이 "3일차에 장소 2개가 있습니다"로 안내하고
-        사용자가 먼저 옮기거나 지우게 합니다. 서버가 말없이 지우거나 옮기지 않습니다.
+        `details.displacedDays`에 밀려나는 날짜·장소 수를 담아, 앱이
+        "3일차에 장소 2개가 있습니다"로 안내하고 사용자가 먼저 옮기거나
+        지우게 합니다. 서버가 말없이 지우거나 옮기지 않습니다.
       parameters:
         - $ref: '#/components/parameters/TripId'
       requestBody:
@@ -726,8 +727,7 @@ paths:
                   meta: { type: 'null' }
         '400':
           description: |
-            `INVALID_REQUEST` — 검증 실패, 또는 기간을 줄여 갈 곳 없는 장소가 생김.
-            후자는 `details`에 밀려나는 장소들이 담깁니다(ADR-041)
+            `INVALID_REQUEST` — 검증 실패
             `INVALID_DATE_RANGE` — 시작일이 종료일보다 늦음
           content:
             application/json:
@@ -741,6 +741,14 @@ paths:
         '404':
           description: |
             `TRIP_NOT_FOUND` · `REGION_NOT_FOUND`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: |
+            `TRIP_DAYS_HAVE_PLACES` — 기간을 줄이면 자리가 없어지는 날에
+            이미 담긴 장소가 있음. `details.displacedDays`에 날짜·장소 수가
+            담깁니다(ADR-041)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

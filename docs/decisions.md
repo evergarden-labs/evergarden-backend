@@ -570,13 +570,20 @@ ARCH-02의 수행 작업이 "이름, 테마, 대표 색상을 변경한다"라 �
 
 ### ADR-041 · 기간을 줄여 갈 곳 없는 장소가 생기면 거부한다
 
-`INVALID_REQUEST`로 막고 `details`에 밀려나는 장소를 담아 앱이 안내하게 합니다.
+전용 코드 `TRIP_DAYS_HAVE_PLACES`(409)로 막고 `details.displacedDays`에
+밀려나는 날짜·장소 수를 담아 앱이 안내하게 합니다.
 
 **이유** — 서버가 말없이 지우면 사용자가 넣어둔 것이 사라집니다.
 마지막 날로 옮기면 하루가 갑자기 빽빽해지는데 사용자는 그 사실을 모릅니다.
 **사용자가 넣은 것은 사용자가 치우게 합니다.**
 
-**영향** — PLAN-04 / `PATCH /trips/{tripId}`
+**코드는 2026-12-01에 `INVALID_REQUEST`(400)에서 `TRIP_DAYS_HAVE_PLACES`(409)로
+바꿨습니다** — 요청 자체는 형식상 멀쩡하고(날짜 형식·대소관계 다 맞음), 이
+리소스에 **지금 들어있는 장소들**과 충돌하는 것이라 `COMMON-05`(중복 요청·현재
+상태와 충돌) 쪾이 맞습니다. `TRIP_ARCHIVE_ALREADY_LINKED`(이 리소스의 지금
+연결 상태와 충돌)와 같은 성격입니다.
+
+**영향** — PLAN-04 / `PATCH /trips/{tripId}` / `TripService.rejectIfPlacesDisplaced()`
 
 ---
 
