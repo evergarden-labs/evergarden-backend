@@ -31,6 +31,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User extends BaseTimeEntity {
 
+    /** V1 마이그레이션에서 정한 이름. {@code DataIntegrityViolationException}이 이 닉네임
+     * UNIQUE 제약 위반인지 다른 제약 위반인지 구분할 때 쓴다(ADR-070). */
+    public static final String NICKNAME_UNIQUE_CONSTRAINT = "users_nickname_uk";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

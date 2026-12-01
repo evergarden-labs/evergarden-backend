@@ -2,6 +2,7 @@ package com.evergarden.evergardenbackend.user.service;
 
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.global.util.DbConstraints;
 import com.evergarden.evergardenbackend.media.entity.Media;
 import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.user.dto.MyProfile;
@@ -28,7 +29,8 @@ public class OnboardingService {
      *
      * <p>닉네임을 안 보내면(명세가 필수로 두지 않는다) 가입 시점에 자동 생성된 값을 그대로 둔다.
      * 사용자가 직접 고르는 값이라 자동생성 닉네임보다 경합이 훨씬 흔할 수 있어, 미리 조회하지
-     * 않고 저장을 시도한 뒤 유니크 제약 위반을 잡는다(ADR-006).
+     * 않고 저장을 시도한 뒤 유니크 제약 위반을 잡는다(ADR-006). 다른 제약 위반까지 닉네임
+     * 중복으로 잘못 분류하지 않도록 제약 이름을 확인한다(ADR-070).
      */
     public MyProfile completeOnboarding(Long userId, ProfileUpdateRequest request) {
         User user = findUser(userId);
@@ -45,6 +47,9 @@ public class OnboardingService {
         try {
             userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
+            if (!DbConstraints.violates(e, User.NICKNAME_UNIQUE_CONSTRAINT)) {
+                throw e;
+            }
             throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
         }
         return toProfile(user);

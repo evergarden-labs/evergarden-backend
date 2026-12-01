@@ -1234,6 +1234,25 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 
 ---
 
+### ADR-070 · `DataIntegrityViolationException`은 제약 이름으로 구분해서 잡는다
+
+`OnboardingService.completeOnboarding()`과 `MyPageService.updateMyProfile()`은
+저장 시도 후 `DataIntegrityViolationException`을 잡아 `NICKNAME_DUPLICATED`로
+바꾼다(ADR-006). 지금까지는 어떤 제약을 어겼는지 보지 않고 무조건 이렇게
+바꿨다 — `users` 테이블의 UNIQUE 제약이 `users_nickname_uk` 하나뿐이라
+문제가 없었을 뿐이다.
+
+**이유** — `users`에 다른 UNIQUE 제약이 나중에 생기면(예: 이메일), 그 위반도
+닉네임 중복으로 잘못 응답해 클라이언트가 틀린 안내를 보여주게 된다. Postgres는
+제약 이름을 에러 메시지에 그대로 담아 보내므로(`violates unique constraint
+"users_nickname_uk"`), `DbConstraints.violates()`로 그 이름을 확인한 뒤에만
+`NICKNAME_DUPLICATED`로 바꾸고, 아니면 원래 예외를 그대로 던진다.
+
+**영향** — `global.util.DbConstraints`(신규) / `User.NICKNAME_UNIQUE_CONSTRAINT`(신규) /
+`OnboardingService.completeOnboarding()` / `MyPageService.updateMyProfile()`
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.

@@ -101,11 +101,25 @@ class OnboardingServiceTest {
         User user = newUser();
         given(userRepository.findById(1L)).willReturn(Optional.of(user));
         given(userRepository.saveAndFlush(user))
-                .willThrow(new DataIntegrityViolationException("nickname unique violation"));
+                .willThrow(new DataIntegrityViolationException(
+                        "duplicate key value violates unique constraint \"" + User.NICKNAME_UNIQUE_CONSTRAINT + "\""));
 
         assertThatThrownBy(() -> service.completeOnboarding(1L, new ProfileUpdateRequest("인기닉네임", null)))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NICKNAME_DUPLICATED);
+    }
+
+    @Test
+    @DisplayName("닉네임과 무관한 제약 위반은 NICKNAME_DUPLICATED로 잘못 분류하지 않는다(ADR-070)")
+    void 완료_다른제약위반은_그대로전파() {
+        User user = newUser();
+        DataIntegrityViolationException otherViolation =
+                new DataIntegrityViolationException("duplicate key value violates unique constraint \"users_email_uk\"");
+        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userRepository.saveAndFlush(user)).willThrow(otherViolation);
+
+        assertThatThrownBy(() -> service.completeOnboarding(1L, new ProfileUpdateRequest("인기닉네임", null)))
+                .isSameAs(otherViolation);
     }
 
     @Test

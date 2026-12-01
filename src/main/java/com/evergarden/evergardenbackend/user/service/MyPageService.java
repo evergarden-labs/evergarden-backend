@@ -7,6 +7,7 @@ import com.evergarden.evergardenbackend.garden.dto.Garden;
 import com.evergarden.evergardenbackend.garden.service.GardenService;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
+import com.evergarden.evergardenbackend.global.util.DbConstraints;
 import com.evergarden.evergardenbackend.map.repository.RegionVisitRepository;
 import com.evergarden.evergardenbackend.media.entity.Media;
 import com.evergarden.evergardenbackend.media.service.MediaMapper;
@@ -59,6 +60,7 @@ public class MyPageService {
      *
      * <p>닉네임은 사용자가 직접 고르는 값이라 경합이 흔할 수 있어, 미리 조회하지 않고
      * 저장을 시도한 뒤 유니크 제약 위반을 잡는다(ADR-006) — {@code completeOnboarding}과 같은 이유.
+     * 다른 제약 위반까지 닉네임 중복으로 잘못 분류하지 않도록 제약 이름을 확인한다(ADR-070).
      */
     public MyProfile updateMyProfile(Long userId, ProfileUpdateRequest request) {
         if (request.nickname() == null && request.profileMediaId() == null) {
@@ -70,6 +72,9 @@ public class MyPageService {
         try {
             userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
+            if (!DbConstraints.violates(e, User.NICKNAME_UNIQUE_CONSTRAINT)) {
+                throw e;
+            }
             throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
         }
         return MyProfile.withoutStats(
