@@ -176,7 +176,7 @@
 | `ALREADY_INVITED` | 이미 초대한 사용자를 다시 초대 | ARCH-10 | |
 | `ALREADY_COLLABORATOR` | 이미 참여 중인 아카이브에 다시 참여 | ARCH-11 | |
 | `TRIP_ARCHIVE_ALREADY_LINKED` | 일정 또는 아카이브에 이미 상대가 연결됨 | ARCH-01, ARCH-17 | `archives.trip_id` 유니크 |
-| `TRIP_DAYS_HAVE_PLACES` | 기간을 줄이면 자리가 없어지는 날에 이미 담긴 장소가 있음 | PLAN-04 | `details.displacedDays`(ADR-041) |
+| `TRIP_DAYS_HAVE_PLACES` | 기간을 줄이면 자리가 없어지는 날에 이미 담긴 장소가 있음 | PLAN-04 | `details.displacedDays: [{ dayNumber, placeCount }]`(ADR-041) |
 | `SOCIAL_ACCOUNT_ALREADY_LINKED` | 이미 가입에 사용된 소셜 계정 | AUTH-01 | |
 | `ONBOARDING_ALREADY_COMPLETED` | 온보딩을 마친 사용자가 다시 초기 설정 | ONB-01, ONB-02 | |
 | `NICKNAME_DUPLICATED` | 이미 쓰이고 있는 닉네임 | ONB-01, MY-02 | `users.nickname` UNIQUE(ADR-025) — `GET /users/nickname-availability`(ADR-069)의 사전 확인은 보장이 아니고, 최종 판정은 이 코드다 |
