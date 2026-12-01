@@ -179,7 +179,7 @@
 | `TRIP_DAYS_HAVE_PLACES` | 기간을 줄이면 자리가 없어지는 날에 이미 담긴 장소가 있음 | PLAN-04 | `details.displacedDays`(ADR-041) |
 | `SOCIAL_ACCOUNT_ALREADY_LINKED` | 이미 가입에 사용된 소셜 계정 | AUTH-01 | |
 | `ONBOARDING_ALREADY_COMPLETED` | 온보딩을 마친 사용자가 다시 초기 설정 | ONB-01, ONB-02 | |
-| `NICKNAME_DUPLICATED` | 이미 쓰이고 있는 닉네임 | ONB-01, MY-02 | `users.nickname` UNIQUE(ADR-025) |
+| `NICKNAME_DUPLICATED` | 이미 쓰이고 있는 닉네임 | ONB-01, MY-02 | `users.nickname` UNIQUE(ADR-025) — `GET /users/nickname-availability`(ADR-069)의 사전 확인은 보장이 아니고, 최종 판정은 이 코드다 |
 | `CAPSULE_NOT_UNLOCKABLE` | 해제 조건이 충족되지 않은 타임캡슐 열기 | TC-05 | `details.unlockType` |
 | `CAPSULE_ALREADY_OPENED` | 이미 연 타임캡슐을 다시 열기 | TC-05 | |
 | `REPORT_ALREADY_REVIEWED` | 이미 유효·반려 판정된 신고를 다시 판정 | ADMIN-09 | |
@@ -239,6 +239,6 @@
 | `LOCATION_ACCURACY_TOO_LOW` | ADR-016 (임계값 100m) |
 | `COLLABORATION_CLOSED` | ADR-017 (종료 후 조회 허용) |
 | `409` 계열 전반 | ADR-006 (중복은 DB 제약으로 차단) |
-| `NICKNAME_DUPLICATED` | ADR-025 (닉네임 중복 비허용, `users.nickname` UNIQUE) |
+| `NICKNAME_DUPLICATED` | ADR-025 (닉네임 중복 비허용, `users.nickname` UNIQUE) · ADR-069 (사전 확인은 미리보기일 뿐 보장이 아님) |
 
 **총 56개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 15 · 409: 14 · 500·503: 2

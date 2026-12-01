@@ -1228,8 +1228,9 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 바로 실패하는 거짓 양성이 생깁니다. `search()`(ARCH-10, 활성 사용자만 보여줌)와
 목적이 다른 조회라 같은 필터를 쓸 수 없습니다.
 
-**영향** — ONB-03(신규 유저 스토리) / `GET /users/nickname-availability` /
-`UserService.checkNicknameAvailability()` / `NicknameAvailability` 스키마
+**영향** — ONB-03(신규 유저 스토리) / ONB-01·MY-02(기존 닉네임 검증 규칙 재사용) /
+`GET /users/nickname-availability` / `UserService.checkNicknameAvailability()` /
+`NicknameAvailability` 스키마 / `NICKNAME_DUPLICATED` 설명 보강
 
 ---
 
