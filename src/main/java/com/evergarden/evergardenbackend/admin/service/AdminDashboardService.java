@@ -15,6 +15,8 @@ import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AdminDashboardService {
 
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+
     private final UserRepository userRepository;
     private final ArchiveRepository archiveRepository;
     private final TripRepository tripRepository;
@@ -40,10 +44,15 @@ public class AdminDashboardService {
     private final SanctionRepository sanctionRepository;
 
     public AdminDashboard getDashboard() {
-        LocalDateTime weekStart = LocalDate.now()
+        // "이번 주"는 KST 월요일 00:00 기준이다. createdAt은 서버 시스템 타임존의
+        // 벽시계 값으로 저장되므로(@CreatedDate → LocalDateTime.now()), KST 경계를
+        // 그 시스템 타임존의 같은 시각으로 환산해야 서버가 UTC로 떠 있어도 안 틀린다.
+        ZonedDateTime weekStartKst = ZonedDateTime.now(KST)
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                .atStartOfDay();
-        LocalDateTime weekEnd = weekStart.plusWeeks(1);
+                .toLocalDate().atStartOfDay(KST);
+        LocalDateTime weekStart = weekStartKst.withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+        LocalDateTime weekEnd = weekStartKst.plusWeeks(1)
+                .withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
 
         return new AdminDashboard(
                 (int) userRepository.countByStatusNot(UserStatus.WITHDRAWN),

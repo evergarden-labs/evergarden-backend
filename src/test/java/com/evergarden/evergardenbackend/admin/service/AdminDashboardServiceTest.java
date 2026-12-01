@@ -18,11 +18,16 @@ import com.evergarden.evergardenbackend.report.repository.SanctionRepository;
 import com.evergarden.evergardenbackend.trip.repository.TripRepository;
 import com.evergarden.evergardenbackend.user.entity.UserStatus;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** 대시보드 현황 숫자(ADMIN-03)를 다룬다. */
 class AdminDashboardServiceTest {
@@ -78,5 +83,26 @@ class AdminDashboardServiceTest {
         AdminDashboard result = service.getDashboard();
 
         assertThat(result.oldestPendingReportAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("이번 주 차단 집계 범위는 KST 월요일 00:00부터 7일이다 — 서버가 어느 타임존으로 떠도 맞는다")
+    void 대시보드_이번주차단_KST경계() {
+        ArgumentCaptor<LocalDateTime> startCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+        ArgumentCaptor<LocalDateTime> endCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+        given(sanctionRepository.countByTypeAndCreatedAtBetween(
+                eq(SanctionType.BLOCK), startCaptor.capture(), endCaptor.capture())).willReturn(0L);
+
+        service.getDashboard();
+
+        // 캡처된 값은 서버 시스템 타임존의 벽시계 값이다 — KST로 되돌려서 월요일 00:00인지 확인한다.
+        ZonedDateTime startKst = startCaptor.getValue().atZone(ZoneId.systemDefault())
+                .withZoneSameInstant(ZoneId.of("Asia/Seoul"));
+        ZonedDateTime endKst = endCaptor.getValue().atZone(ZoneId.systemDefault())
+                .withZoneSameInstant(ZoneId.of("Asia/Seoul"));
+
+        assertThat(startKst.getDayOfWeek()).isEqualTo(DayOfWeek.MONDAY);
+        assertThat(startKst.toLocalTime()).isEqualTo(LocalTime.MIDNIGHT);
+        assertThat(endKst).isEqualTo(startKst.plusWeeks(1));
     }
 }
