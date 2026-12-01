@@ -126,6 +126,29 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.data[0].userId").value(5));
     }
 
+    // ── 닉네임 중복 확인(ONB-03) ─────────────────────────────
+
+    @Test
+    @DisplayName("닉네임 형식이 안 맞으면 INVALID_REQUEST — /users/{userId}로 안 샌다")
+    void 중복확인_형식오류() throws Exception {
+        mvc.perform(get("/users/nickname-availability?nickname=공백 있음")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("정상 확인은 서비스 결과를 그대로 돌려준다")
+    void 중복확인_정상() throws Exception {
+        given(userService.checkNicknameAvailability("새닉네임"))
+                .willReturn(new com.evergarden.evergardenbackend.user.dto.NicknameAvailability(true));
+
+        mvc.perform(get("/users/nickname-availability?nickname=새닉네임")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.available").value(true));
+    }
+
     // ── 작성자 프로필 조회(COMM-20) ──────────────────────────
 
     @Test

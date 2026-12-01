@@ -130,4 +130,32 @@ class UserServiceTest {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).userId()).isEqualTo(5L);
     }
+
+    // ── 닉네임 중복 확인(ONB-03) ─────────────────────────────
+
+    @Test
+    @DisplayName("아무도 안 쓰면 사용 가능")
+    void 중복확인_사용가능() {
+        given(userRepository.findByNickname("새닉네임")).willReturn(Optional.empty());
+
+        assertThat(userService.checkNicknameAvailability("새닉네임").available()).isTrue();
+    }
+
+    @Test
+    @DisplayName("이미 활성 사용자가 쓰고 있으면 사용 불가")
+    void 중복확인_이미사용중() {
+        given(userRepository.findByNickname("인기닉네임")).willReturn(Optional.of(user(5L, "인기닉네임")));
+
+        assertThat(userService.checkNicknameAvailability("인기닉네임").available()).isFalse();
+    }
+
+    @Test
+    @DisplayName("탈퇴한 회원의 닉네임도 사용 불가 — search()와 달리 상태로 거르지 않는다")
+    void 중복확인_탈퇴한회원도_사용불가() {
+        User user = user(5L, "탈퇴자닉네임");
+        user.withdraw(LocalDateTime.now());
+        given(userRepository.findByNickname("탈퇴자닉네임")).willReturn(Optional.of(user));
+
+        assertThat(userService.checkNicknameAvailability("탈퇴자닉네임").available()).isFalse();
+    }
 }

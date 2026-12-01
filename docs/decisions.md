@@ -1209,6 +1209,50 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 
 ---
 
+### ADR-069 · 닉네임 중복 확인은 저장을 보장하지 않는 미리보기 전용이다
+
+`GET /users/nickname-availability`를 새로 만듭니다. 입력하는 동안 바로 쓸 수
+있는지 보여주는 용도로, `completeOnboarding`(ONB-01)·`updateMyProfile`(MY-02)의
+`nickname` 검증 규칙(ADR-053·ADR-025)을 그대로 씁니다.
+
+**이 확인은 최종 보장이 아니다** — ADR-006이 이미 "중복은 애플리케이션이
+아니라 DB 제약으로 막는다"고 정해뒀습니다. 확인 시점과 저장 시도 시점 사이에
+다른 사용자가 같은 닉네임을 먼저 가져가는 경합은 이 오퍼레이션으로 없앨 수
+없고, 없애려고도 하지 않습니다. 최종 판정은 여전히 저장 시도의
+`NICKNAME_DUPLICATED`(409)입니다 — 이 오퍼레이션은 그 전에 "굳이 시도해서
+실패를 볼 필요 없게" 미리 보여주는 UX용 보조 기능일 뿐입니다.
+
+**탈퇴한 회원의 닉네임도 사용 중으로 나온다** — `UserRepository.findByNickname()`은
+상태로 거르지 않습니다. 복구 유예 기간(ADR-054) 동안은 `users.nickname` UNIQUE
+제약이 여전히 그 값을 쥐고 있어서, "사용 가능"이라고 보여준 뒤 저장을 시도하면
+바로 실패하는 거짓 양성이 생깁니다. `search()`(ARCH-10, 활성 사용자만 보여줌)와
+목적이 다른 조회라 같은 필터를 쓸 수 없습니다.
+
+**영향** — ONB-03(신규 유저 스토리) / ONB-01·MY-02(기존 닉네임 검증 규칙 재사용) /
+`GET /users/nickname-availability` / `UserService.checkNicknameAvailability()` /
+`NicknameAvailability` 스키마 / `NICKNAME_DUPLICATED` 설명 보강
+
+---
+
+### ADR-070 · `DataIntegrityViolationException`은 제약 이름으로 구분해서 잡는다
+
+`OnboardingService.completeOnboarding()`과 `MyPageService.updateMyProfile()`은
+저장 시도 후 `DataIntegrityViolationException`을 잡아 `NICKNAME_DUPLICATED`로
+바꾼다(ADR-006). 지금까지는 어떤 제약을 어겼는지 보지 않고 무조건 이렇게
+바꿨다 — `users` 테이블의 UNIQUE 제약이 `users_nickname_uk` 하나뿐이라
+문제가 없었을 뿐이다.
+
+**이유** — `users`에 다른 UNIQUE 제약이 나중에 생기면(예: 이메일), 그 위반도
+닉네임 중복으로 잘못 응답해 클라이언트가 틀린 안내를 보여주게 된다. Postgres는
+제약 이름을 에러 메시지에 그대로 담아 보내므로(`violates unique constraint
+"users_nickname_uk"`), `DbConstraints.violates()`로 그 이름을 확인한 뒤에만
+`NICKNAME_DUPLICATED`로 바꾸고, 아니면 원래 예외를 그대로 던진다.
+
+**영향** — `global.util.DbConstraints`(신규) / `User.NICKNAME_UNIQUE_CONSTRAINT`(신규) /
+`OnboardingService.completeOnboarding()` / `MyPageService.updateMyProfile()`
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.
