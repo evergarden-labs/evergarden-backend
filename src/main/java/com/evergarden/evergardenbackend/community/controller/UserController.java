@@ -5,11 +5,13 @@ import com.evergarden.evergardenbackend.community.service.PostService;
 import com.evergarden.evergardenbackend.global.response.ApiResponse;
 import com.evergarden.evergardenbackend.global.response.PageMeta;
 import com.evergarden.evergardenbackend.global.security.AuthPrincipal;
+import com.evergarden.evergardenbackend.user.dto.NicknameAvailability;
 import com.evergarden.evergardenbackend.user.dto.PublicProfile;
 import com.evergarden.evergardenbackend.user.service.UserService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** COMM-08·09·20, ARCH-10. 명세: {@code evergardenapi.yaml}의 {@code /users}. */
+/** COMM-08·09·20, ARCH-10, ONB-03. 명세: {@code evergardenapi.yaml}의 {@code /users}. */
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor
@@ -55,6 +57,12 @@ public class UserController {
     public ApiResponse<List<PublicProfile>> search(
             @RequestParam @NotBlank @Size(min = 1, max = 20) String nickname) {
         return ApiResponse.of(userService.search(nickname));
+    }
+
+    @GetMapping("/nickname-availability")
+    public ApiResponse<NicknameAvailability> checkNicknameAvailability(
+            @RequestParam @Pattern(regexp = "^[가-힣a-zA-Z0-9]{1,20}$") String nickname) {
+        return ApiResponse.of(userService.checkNicknameAvailability(nickname));
     }
 
     @GetMapping("/{userId}")

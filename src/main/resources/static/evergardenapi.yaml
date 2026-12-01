@@ -3723,6 +3723,48 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /users/nickname-availability:
+    get:
+      tags: [온보딩]
+      operationId: checkNicknameAvailability
+      summary: 닉네임 중복 확인
+      x-user-stories: [ONB-03]
+      description: |
+        닉네임을 입력하는 동안(완료/수정을 누르기 전) 바로 쓸 수 있는지 미리
+        확인합니다. `completeOnboarding`(ONB-01)·`updateMyProfile`(MY-02)이
+        요청 스키마와 검증 규칙을 그대로 공유합니다.
+
+        **이 조회 결과가 최종 보장은 아닙니다.** 확인과 저장 사이에 다른 사용자가
+        같은 닉네임을 먼저 가져가면, 저장 시도에서 그제서야 `NICKNAME_DUPLICATED`로
+        걸러집니다(ADR-006) — 미리 확인하고 저장하는 두 단계 사이의 경합은 이
+        오퍼레이션으로 없앨 수 없습니다. 입력 중 바로 피드백을 주는 용도로만 씁니다.
+
+        **탈퇴한 회원이 쓰던 닉네임도 사용 중으로 나옵니다.** 복구 유예 기간
+        (ADR-054) 동안은 DB 유니크 제약이 여전히 그 값을 막고 있어서, 실제로
+        저장을 시도해도 통과하지 못합니다.
+      parameters:
+        - name: nickname
+          in: query
+          required: true
+          description: 한글·영문·숫자 1~20자(ADR-053과 같은 규칙)
+          schema: { type: string, pattern: '^[가-힣a-zA-Z0-9]{1,20}$' }
+      responses:
+        '200':
+          description: 확인 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/NicknameAvailability' }
+                  meta: { type: 'null' }
+        '400':
+          description: |
+            `INVALID_REQUEST` — 한글·영문·숫자 1~20자 형식이 아님
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
   /users/{userId}:
     get:
       tags: [커뮤니티]
@@ -5896,6 +5938,15 @@ components:
         nickname: { type: string }
         profileImageUrl: { type: [string, 'null'], format: uri }
         postCount: { type: integer, description: 공개된 게시물 수 }
+
+    NicknameAvailability:
+      type: object
+      description: 닉네임 중복 확인(ONB-03) 결과
+      required: [available]
+      properties:
+        available:
+          type: boolean
+          description: 지금 바로 쓸 수 있는지. 확인과 저장 사이의 경합까지는 보장하지 않습니다
 
     # --- 알림 ---
 

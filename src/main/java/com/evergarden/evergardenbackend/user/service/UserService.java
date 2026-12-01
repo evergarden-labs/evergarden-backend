@@ -5,6 +5,7 @@ import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.media.service.MediaMapper;
+import com.evergarden.evergardenbackend.user.dto.NicknameAvailability;
 import com.evergarden.evergardenbackend.user.dto.PublicProfile;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
@@ -13,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 공개 프로필 조회·검색(COMM-20 · ARCH-10). */
+/** 공개 프로필 조회·검색(COMM-20 · ARCH-10) · 닉네임 중복 확인(ONB-03). */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -40,6 +41,18 @@ public class UserService {
                 .filter(User::isActive)
                 .map(user -> List.of(toProfile(user)))
                 .orElse(List.of());
+    }
+
+    /**
+     * 닉네임을 바로 쓸 수 있는지 확인한다(ONB-03). {@code findByNickname()}은 상태로
+     * 거르지 않는다 — 탈퇴한 회원의 닉네임도 유예 기간 동안은(ADR-054) DB 유니크
+     * 제약이 여전히 막으므로, 사용 가능 여부도 똑같이 "쓰는 사람이 없다"가 아니라
+     * "유니크 제약을 통과하는가"로 판단해야 한다. {@code search()}(ARCH-10)처럼
+     * 활성 사용자만 보는 조회와는 목적이 다르다.
+     */
+    public NicknameAvailability checkNicknameAvailability(String nickname) {
+        boolean available = userRepository.findByNickname(nickname).isEmpty();
+        return new NicknameAvailability(available);
     }
 
     private PublicProfile toProfile(User user) {
