@@ -501,7 +501,16 @@ ARCH-02의 수행 작업이 "이름, 테마, 대표 색상을 변경한다"라 �
 정원·방문 인증 지표는 서비스 특성을 보여주지만 운영 판단에는 쓰이지 않습니다.
 둘 다 필요해지면 그때 더합니다.
 
-**영향** — ADMIN-03 / `AdminDashboard`
+**업데이트(2026-12-01)** — 프론트 화면 요청으로 두 필드를 더합니다:
+`oldestPendingReportAt`(미처리 신고 중 가장 오래 기다린 것의 접수 시각 — "가장 오래된 것
+N일 전" 표시용)과 `blockedCountThisWeek`(이번 주 월요일 00:00부터 다음 월요일 00:00
+전까지 `BLOCK` 제재가 걸린 횟수). 전자는 추이 그래프가 아니라 단일 시각값이라 "넣지
+않은 것"의 사유(빈 그래프)가 적용되지 않습니다. 후자는 기간 집계이긴 하지만 그래프가
+아니라 정적인 한 주 스냅샷이라 범위가 좁습니다 — 주 단위를 넘는 추이(월별 등)는
+여전히 넣지 않습니다.
+
+**영향** — ADMIN-03 / `AdminDashboard` / `ReportRepository.findFirstByStatusOrderByCreatedAtAsc()` /
+`SanctionRepository.countByTypeAndCreatedAtBetween()`
 
 ---
 
