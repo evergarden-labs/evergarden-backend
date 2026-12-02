@@ -22,7 +22,8 @@ class ArchiveTest {
     }
 
     private Archive archive() {
-        return Archive.builder().owner(owner()).title("제주 여행").theme(ArchiveTheme.POLAROID).build();
+        return Archive.builder().owner(owner()).title("제주 여행").theme(ArchiveTheme.POLAROID)
+                .designKey("polaroid_white").build();
     }
 
     @Test
@@ -40,7 +41,7 @@ class ArchiveTest {
 
         assertThat(archive.getTitle()).isEqualTo("이름만 변경");
         assertThat(archive.getTheme()).isEqualTo(ArchiveTheme.POLAROID);
-        assertThat(archive.getPrimaryColor()).isNull();
+        assertThat(archive.getDesignKey()).isEqualTo("polaroid_white");
     }
 
     @Test

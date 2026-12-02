@@ -23,7 +23,7 @@ public class ArchiveMapper {
 
     public ArchiveSummary toSummary(Archive archive, int itemCount, Long viewerId) {
         return new ArchiveSummary(
-                archive.getId(), archive.getTitle(), archive.getTheme(), archive.getPrimaryColor(),
+                archive.getId(), archive.getTitle(), archive.getTheme(), archive.getDesignKey(),
                 coverImageUrl(archive), archive.getStartDate(), archive.getEndDate(), itemCount,
                 archive.getCollaborationStatus(), myRole(archive, viewerId), linkedTripId(archive),
                 archive.getCreatedAt());
@@ -38,7 +38,7 @@ public class ArchiveMapper {
                 .map(this::toCollaboratorResponse)
                 .toList();
         return new ArchiveDetail(
-                archive.getId(), archive.getTitle(), archive.getTheme(), archive.getPrimaryColor(),
+                archive.getId(), archive.getTitle(), archive.getTheme(), archive.getDesignKey(),
                 coverImageUrl(archive), archive.getStartDate(), archive.getEndDate(), items.size(),
                 archive.getCollaborationStatus(), myRole(archive, viewerId), linkedTripId(archive),
                 archive.getCreatedAt(), itemResponses, collaboratorResponses,

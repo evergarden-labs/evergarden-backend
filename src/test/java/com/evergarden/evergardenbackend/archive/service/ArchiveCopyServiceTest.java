@@ -73,7 +73,7 @@ class ArchiveCopyServiceTest {
         User owner = User.builder().nickname("원주인").build();
         ReflectionTestUtils.setField(owner, "id", 999L);
         Archive archive = Archive.builder().owner(owner).title("원본").theme(ArchiveTheme.POLAROID)
-                .primaryColor("#ABCDEF").build();
+                .designKey("polaroid_mint").build();
         ReflectionTestUtils.setField(archive, "id", 1L);
         ReflectionTestUtils.setField(archive, "startDate", LocalDate.of(2026, 1, 1));
         ReflectionTestUtils.setField(archive, "endDate", LocalDate.of(2026, 1, 5));
@@ -158,6 +158,7 @@ class ArchiveCopyServiceTest {
         assertThat(result.originArchiveId()).isEqualTo(1L);
         assertThat(result.startDate()).isEqualTo(LocalDate.of(2026, 1, 1));
         assertThat(result.endDate()).isEqualTo(LocalDate.of(2026, 1, 5));
+        assertThat(result.designKey()).isEqualTo("polaroid_mint");
         assertThat(capturedCopies).hasSize(2);
         assertThat(capturedCopies.get(0).getCaption()).isEqualTo("c0");
         assertThat(capturedCopies).allMatch(item -> item.getArchive() != original);
@@ -210,6 +211,7 @@ class ArchiveCopyServiceTest {
 
         assertThat(result.title()).isEqualTo("가져온 제목");
         assertThat(result.originArchiveId()).isEqualTo(1L);
+        assertThat(result.designKey()).isEqualTo("polaroid_mint");
         assertThat(result.items()).isEmpty();
         assertThat(result.layoutTemplate()).hasSize(2);
         assertThat(result.layoutTemplate().get(0).sortOrder()).isEqualTo((short) 1);

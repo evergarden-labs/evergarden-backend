@@ -118,13 +118,26 @@ class ArchiveControllerTest {
     }
 
     @Test
-    @DisplayName("primaryColor 형식이 틀리면 INVALID_REQUEST")
-    void 잘못된_색상_형식() throws Exception {
+    @DisplayName("designKey 형식이 틀리면 INVALID_REQUEST")
+    void 잘못된_디자인키_형식() throws Exception {
         mvc.perform(post("/archives")
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"제주","theme":"POLAROID","primaryColor":"FF5733"}
+                                {"title":"제주","theme":"POLAROID","designKey":"Polaroid-White"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("designKey가 없으면 INVALID_REQUEST")
+    void 디자인키_누락() throws Exception {
+        mvc.perform(post("/archives")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"제주","theme":"POLAROID"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
@@ -137,7 +150,7 @@ class ArchiveControllerTest {
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"제주"}
+                                {"title":"제주","designKey":"polaroid_white"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
@@ -153,7 +166,7 @@ class ArchiveControllerTest {
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"제주도 여행","theme":"POLAROID","primaryColor":"#FF5733"}
+                                {"title":"제주도 여행","theme":"POLAROID","designKey":"polaroid_white"}
                                 """))
                 .andExpect(status().isOk());
     }

@@ -17,7 +17,7 @@ public record ArchiveDetail(
         Long archiveId,
         String title,
         ArchiveTheme theme,
-        String primaryColor,
+        String designKey,
         String coverImageUrl,
         LocalDate startDate,
         LocalDate endDate,

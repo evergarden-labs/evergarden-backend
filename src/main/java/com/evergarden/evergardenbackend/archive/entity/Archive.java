@@ -59,8 +59,9 @@ public class Archive extends BaseTimeEntity {
     @Column(nullable = false, length = 12)
     private ArchiveTheme theme;
 
-    @Column(name = "primary_color", length = 7)
-    private String primaryColor;
+    /** 앱에 내장된 디자인 그림을 가리키는 키. URL이 아니다(ADR-071, ADR-067과 같은 방식). */
+    @Column(name = "design_key", nullable = false, length = 40)
+    private String designKey;
 
     /** 대표 사진(ARCH-08). 영상은 지정할 수 없다 */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -89,33 +90,37 @@ public class Archive extends BaseTimeEntity {
     private List<ArchiveLayoutSlot> layoutTemplate;
 
     @Builder
-    private Archive(User owner, Trip trip, String title, ArchiveTheme theme, String primaryColor,
+    private Archive(User owner, Trip trip, String title, ArchiveTheme theme, String designKey,
                     Archive originArchive, List<ArchiveLayoutSlot> layoutTemplate) {
         this.owner = owner;
         this.trip = trip;
         this.title = title;
         this.theme = theme;
-        this.primaryColor = primaryColor;
+        this.designKey = designKey;
         this.originArchive = originArchive;
         this.layoutTemplate = layoutTemplate;
         this.collaborationStatus = CollaborationStatus.NONE;
     }
 
     /**
-     * 이름·테마·대표 색상을 바꾼다(ARCH-02). {@code null}인 인자는 그대로 둔다.
+     * 이름·테마·디자인 키를 바꾼다(ARCH-02, ADR-071). {@code null}인 인자는 그대로 둔다.
+     * 테마와 디자인 키가 서로 맞는지는 여기서 검증하지 않는다 — {@code ArchiveService}가
+     * 호출 전에 끝낸다(기존 검증 책임 소재 패턴).
      *
      * <p>테마를 바꿔도 배치를 다시 계산하지 않는다. 공들여 맞춘 구성이
-     * 말없이 흐트러지면 안 되므로 앱이 다시 조정하게 한다.
+     * 말없이 흐트러지면 안 되므로 앱이 다시 조정하게 한다. 디자인 키도 같은
+     * 원칙이라, 테마가 바뀌었다고 서버가 대신 바꾸지 않는다 — 호출자가 항상
+     * 같이 보내야 한다.
      */
-    public void update(String title, ArchiveTheme theme, String primaryColor) {
+    public void update(String title, ArchiveTheme theme, String designKey) {
         if (title != null) {
             this.title = title;
         }
         if (theme != null) {
             this.theme = theme;
         }
-        if (primaryColor != null) {
-            this.primaryColor = primaryColor;
+        if (designKey != null) {
+            this.designKey = designKey;
         }
     }
 

@@ -407,7 +407,7 @@ OpenAPI는 HTTP만 기술하므로 이 파일에 담을 수 없습니다.
 이름으로는 찾을 수 있습니다.
 
 기간을 손으로 고칠 수 있게 하려면 **유저 스토리를 먼저 고쳐야 합니다** —
-ARCH-02의 수행 작업이 "이름, 테마, 대표 색상을 변경한다"라 기간이 없습니다.
+ARCH-02의 수행 작업이 "이름, 테마, 디자인(표지·틀)을 변경한다"(ADR-071)라 기간이 없습니다.
 
 **영향** — ARCH-01·ARCH-02·ARCH-04·ARCH-06 / `archives.start_date`·`end_date`는 파생값
 
@@ -1284,6 +1284,39 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 
 **영향** — `global.util.DbConstraints`(신규) / `User.NICKNAME_UNIQUE_CONSTRAINT`(신규) /
 `OnboardingService.completeOnboarding()` / `MyPageService.updateMyProfile()`
+
+---
+
+### ADR-071 · 아카이브 디자인은 앱 내장 키로 저장한다. 접두어만 검증하고 목록은 서버에 고정하지 않는다
+
+"대표 색상"(`primary_color`) 고르기를 없애고, 테마 안에서 구체적인 디자인(표지·틀)을
+고르는 것으로 바꿉니다. `archives.design_key`(V12)에 `cover_forest` 같은 키 문자열만
+저장하고, 그림 자체는 앱에 내장합니다(정원 식물과 같은 방식, ADR-067).
+
+**테마-접두어 매핑** — BOOK·ALBUM은 표지 디자인 목록을 공유해 같은 접두어
+`cover_`를 쓰고, POLAROID는 `polaroid_`, SCRAPBOOK은 `tape_`를 씁니다. enum 이름에서
+자동으로 유도되지 않는 명시적 매핑입니다(`ArchiveTheme.designKeyPrefix()`). `design_key`는
+`^(cover|polaroid|tape)_[a-z]{2,30}$` 형식이어야 하고, 접두어가 테마와 안 맞으면
+`INVALID_REQUEST`(400)입니다.
+
+**서버가 테마 변경에 맞춰 디자인 키를 대신 바꾸지 않습니다** — `Archive.update()`의
+기존 원칙("테마를 바꿔도 배치를 다시 계산하지 않는다, 공들여 맞춘 구성이 말없이
+흐트러지면 안 된다")과 같은 이유입니다. 그래서 `theme`을 보낼 때는 `designKey`도
+항상 같이 보내야 하고, 안 보내면 `INVALID_REQUEST`입니다. BOOK↔ALBUM처럼 같은
+`cover_` 접두어를 공유하는 테마 사이를 전환할 때는 같은 디자인 키를 그대로
+유지한 채 보내면 통과합니다.
+
+**접두어만 검증하고 정확한 키 목록은 서버에 고정하지 않습니다** — 이 프로젝트에
+새로 도입하는 방식입니다(참고로 ADR-067의 `GardenObject.name`은 이런 형식 검증이
+전혀 없고 DB UNIQUE 제약만 있어, 선례로 보기엔 다릅니다). 디자인이 앱 업데이트로
+추가될 때마다 서버를 다시 배포하지 않기 위해서입니다. 앱이 모르는 키를 받으면
+그 테마의 기본 디자인으로 보여줍니다.
+
+**영향** — ARCH-01·ARCH-02(유저 스토리 "대표 색상"→"디자인(표지·틀)") /
+`archives` 테이블(마이그레이션 V12, `primary_color` 삭제·`design_key` 추가) /
+`ArchiveTheme.designKeyPrefix()`·`matchesDesignKey()`(신규) / `ArchiveService.create()`·
+`update()` / `ArchiveCopyService.duplicate()`·`importShared()` / `docs/realtime-editing.md`의
+`archive.updated` 이벤트 설명
 
 ---
 

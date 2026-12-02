@@ -75,7 +75,8 @@ class MyPageIntegrationTest extends IntegrationTest {
         long gardenTotalBefore = gardenObjectRepository.count();
 
         // 기록 — 아카이브 1, 트립 1
-        archiveRepository.save(Archive.builder().owner(user).title("제주 여행").theme(ArchiveTheme.BOOK).build());
+        archiveRepository.save(Archive.builder().owner(user).title("제주 여행").theme(ArchiveTheme.BOOK)
+                .designKey("cover_forest").build());
         tripRepository.save(Trip.builder().owner(user).title("제주도")
                 .startDate(LocalDate.now()).endDate(LocalDate.now().plusDays(2)).build());
 

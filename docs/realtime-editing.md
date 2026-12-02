@@ -108,7 +108,7 @@ destination: /topic/archives/{archiveId}
 | `item.removed` | 항목을 뺐을 때 | `{ "itemId": 34 }` |
 | `layout.replaced` | 레이아웃을 일괄 변경했을 때 | 전체 `ArchiveItem` 배열 |
 | `cover.changed` | 대표 사진을 바꿨을 때 | `{ "itemId": 34 }` |
-| `archive.updated` | 이름·테마·대표 색상을 바꿨을 때 | 바뀐 필드만 |
+| `archive.updated` | 이름·테마·디자인 키를 바꿨을 때(ADR-071) | 바뀐 필드만 |
 | `collaboration.closed` | 공동 편집이 종료됐을 때 | 없음 |
 | `editor.joined` | 누가 접속했을 때 | 접속한 사람의 `Collaborator` |
 | `editor.left` | 누가 나갔을 때 | `{ "userId": 7 }` |
