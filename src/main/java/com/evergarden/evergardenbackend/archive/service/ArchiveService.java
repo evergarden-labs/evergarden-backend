@@ -7,6 +7,7 @@ import com.evergarden.evergardenbackend.archive.dto.ArchiveUpdateRequest;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveCollaborator;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
+import com.evergarden.evergardenbackend.archive.entity.ArchiveTheme;
 import com.evergarden.evergardenbackend.archive.event.ArchiveRealtimeEvent;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
@@ -47,6 +48,9 @@ public class ArchiveService {
     private final ApplicationEventPublisher eventPublisher;
 
     public ArchiveDetail create(Long userId, ArchiveCreateRequest request) {
+        if (!request.theme().matchesDesignKey(request.designKey())) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
         User owner = userRepository.getReferenceById(userId);
         Trip trip = linkableTrip(userId, request.tripId());
 
@@ -55,7 +59,7 @@ public class ArchiveService {
                 .trip(trip)
                 .title(request.title())
                 .theme(request.theme())
-                .primaryColor(request.primaryColor())
+                .designKey(request.designKey())
                 .build();
         archiveRepository.save(archive);
         collaboratorRepository.save(ArchiveCollaborator.owner(archive, owner, LocalDateTime.now()));
@@ -76,7 +80,17 @@ public class ArchiveService {
         Archive archive = findArchive(archiveId);
         accessGuard.checkEditable(archive, userId);
 
-        archive.update(request.title(), request.theme(), request.primaryColor());
+        // 테마를 바꿀 때는 디자인 키도 같이 와야 한다 — 서버가 대신 바꿔주지 않는다(ADR-071).
+        if (request.theme() != null && request.designKey() == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+        ArchiveTheme effectiveTheme = request.theme() != null ? request.theme() : archive.getTheme();
+        String effectiveDesignKey = request.designKey() != null ? request.designKey() : archive.getDesignKey();
+        if (!effectiveTheme.matchesDesignKey(effectiveDesignKey)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+
+        archive.update(request.title(), request.theme(), request.designKey());
         eventPublisher.publishEvent(
                 new ArchiveRealtimeEvent(archiveId, userId, "archive.updated", changedFields(request)));
         return toDetail(archive, userId);
@@ -91,8 +105,8 @@ public class ArchiveService {
         if (request.theme() != null) {
             fields.put("theme", request.theme());
         }
-        if (request.primaryColor() != null) {
-            fields.put("primaryColor", request.primaryColor());
+        if (request.designKey() != null) {
+            fields.put("designKey", request.designKey());
         }
         return fields;
     }

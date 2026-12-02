@@ -11,7 +11,7 @@ public record ArchiveSummary(
         Long archiveId,
         String title,
         ArchiveTheme theme,
-        String primaryColor,
+        String designKey,
         String coverImageUrl,
         LocalDate startDate,
         LocalDate endDate,

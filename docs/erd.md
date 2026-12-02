@@ -200,7 +200,7 @@
 | `trip_id` | BIGINT | FK,UK | Y | → trips. ON DELETE SET NULL. 1:1이되 각자 독립 (ADR-001) |
 | `title` | VARCHAR(60) |  | N |  |
 | `theme` | VARCHAR(12) |  | N | BOOK / POLAROID / ALBUM / SCRAPBOOK |
-| `primary_color` | VARCHAR(7) |  | Y | #RRGGBB |
+| `design_key` | VARCHAR(40) |  | N | 앱 내장 디자인 그림의 키(ADR-071). 접두어만 테마와 일치하면 되고 정확한 키 목록은 서버에 고정하지 않는다. BOOK·ALBUM은 `cover_` 접두어를 공유, POLAROID는 `polaroid_`, SCRAPBOOK은 `tape_` |
 | `cover_item_id` | BIGINT | FK | Y | → archive_items. 대표 사진 (ARCH-08) |
 | `start_date` | DATE |  | Y | 파생값 — 담긴 사진 taken_at의 최솟값 (ADR-030) |
 | `end_date` | DATE |  | Y | 파생값 — 담긴 사진 taken_at의 최댓값 |

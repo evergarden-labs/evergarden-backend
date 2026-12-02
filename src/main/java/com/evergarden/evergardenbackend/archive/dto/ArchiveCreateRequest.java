@@ -14,6 +14,6 @@ import jakarta.validation.constraints.Size;
 public record ArchiveCreateRequest(
         @NotBlank @Size(min = 1, max = 60) String title,
         @NotNull ArchiveTheme theme,
-        @Pattern(regexp = "^#[0-9A-Fa-f]{6}$") String primaryColor,
+        @NotBlank @Pattern(regexp = "^(cover|polaroid|tape)_[a-z]{2,30}$") String designKey,
         Long tripId) {
 }

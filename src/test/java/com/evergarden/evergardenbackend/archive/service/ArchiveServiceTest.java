@@ -66,7 +66,7 @@ class ArchiveServiceTest {
     }
 
     private ArchiveCreateRequest createRequest(Long tripId) {
-        return new ArchiveCreateRequest("제주도 여행", ArchiveTheme.POLAROID, "#FF5733", tripId);
+        return new ArchiveCreateRequest("제주도 여행", ArchiveTheme.POLAROID, "polaroid_white", tripId);
     }
 
     private Trip tripOwnedBy(Long ownerId) {
@@ -119,6 +119,26 @@ class ArchiveServiceTest {
         assertThatThrownBy(() -> archiveService.create(USER_ID, createRequest(100L)))
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.TRIP_ARCHIVE_ALREADY_LINKED);
+    }
+
+    @Test
+    @DisplayName("디자인 키 접두어가 테마와 안 맞으면 INVALID_REQUEST(ADR-071)")
+    void 생성_디자인키_접두어_불일치() {
+        ArchiveCreateRequest request = new ArchiveCreateRequest("제주도 여행", ArchiveTheme.POLAROID, "cover_forest", null);
+
+        assertThatThrownBy(() -> archiveService.create(USER_ID, request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+        verify(archiveRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("BOOK·ALBUM은 같은 cover_ 접두어를 공유해 둘 다 통과한다(ADR-071)")
+    void 생성_BOOK_ALBUM_공통접두어() {
+        archiveService.create(USER_ID, new ArchiveCreateRequest("책", ArchiveTheme.BOOK, "cover_forest", null));
+        archiveService.create(USER_ID, new ArchiveCreateRequest("앨범", ArchiveTheme.ALBUM, "cover_forest", null));
+
+        verify(archiveRepository, org.mockito.Mockito.times(2)).save(any());
     }
 
     // ── get ──────────────────────────────────────────────────────
@@ -187,6 +207,56 @@ class ArchiveServiceTest {
         assertThat(event.type()).isEqualTo("archive.updated");
         assertThat(event.archiveId()).isEqualTo(1L);
         assertThat(event.payload()).isEqualTo(java.util.Map.of("title", "새 이름"));
+    }
+
+    @Test
+    @DisplayName("테마만 바꾸고 디자인 키를 안 보내면 INVALID_REQUEST — 서버가 대신 바꾸지 않는다(ADR-071)")
+    void 수정_테마만_변경() {
+        Archive archive = archiveOwnedBy(USER_ID);
+        given(archiveRepository.findById(1L)).willReturn(Optional.of(archive));
+
+        assertThatThrownBy(() -> archiveService.update(USER_ID, 1L, new ArchiveUpdateRequest(null, ArchiveTheme.BOOK, null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("디자인 키만 바꿀 때 지금 테마와 안 맞으면 INVALID_REQUEST(ADR-071)")
+    void 수정_디자인키만_변경_불일치() {
+        Archive archive = archiveOwnedBy(USER_ID); // POLAROID / polaroid_white
+        given(archiveRepository.findById(1L)).willReturn(Optional.of(archive));
+
+        assertThatThrownBy(() -> archiveService.update(USER_ID, 1L, new ArchiveUpdateRequest(null, null, "cover_forest")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("테마와 디자인 키를 둘 다 보내도 서로 안 맞으면 INVALID_REQUEST(ADR-071)")
+    void 수정_테마와_디자인키_둘다_불일치() {
+        Archive archive = archiveOwnedBy(USER_ID); // POLAROID / polaroid_white
+        given(archiveRepository.findById(1L)).willReturn(Optional.of(archive));
+
+        assertThatThrownBy(() -> archiveService.update(
+                USER_ID, 1L, new ArchiveUpdateRequest(null, ArchiveTheme.BOOK, "polaroid_white")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("BOOK↔ALBUM 전환은 같은 cover_ 키를 유지한 채 통과한다(ADR-071)")
+    void 수정_BOOK_ALBUM_전환_같은키() {
+        User owner = User.builder().nickname("주인").build();
+        ReflectionTestUtils.setField(owner, "id", USER_ID);
+        Archive archive = Archive.builder().owner(owner).title("t").theme(ArchiveTheme.BOOK)
+                .designKey("cover_forest").build();
+        ReflectionTestUtils.setField(archive, "id", 1L);
+        given(archiveRepository.findById(1L)).willReturn(Optional.of(archive));
+
+        archiveService.update(USER_ID, 1L, new ArchiveUpdateRequest(null, ArchiveTheme.ALBUM, "cover_forest"));
+
+        assertThat(archive.getTheme()).isEqualTo(ArchiveTheme.ALBUM);
+        assertThat(archive.getDesignKey()).isEqualTo("cover_forest");
     }
 
     // ── delete ───────────────────────────────────────────────────
@@ -326,7 +396,8 @@ class ArchiveServiceTest {
     private Archive archiveOwnedBy(Long ownerId) {
         User owner = User.builder().nickname("주인").build();
         ReflectionTestUtils.setField(owner, "id", ownerId);
-        Archive archive = Archive.builder().owner(owner).title("t").theme(ArchiveTheme.POLAROID).build();
+        Archive archive = Archive.builder().owner(owner).title("t").theme(ArchiveTheme.POLAROID)
+                .designKey("polaroid_white").build();
         ReflectionTestUtils.setField(archive, "id", 1L);
         return archive;
     }

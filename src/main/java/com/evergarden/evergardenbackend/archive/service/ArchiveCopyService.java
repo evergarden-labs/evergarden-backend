@@ -53,7 +53,7 @@ public class ArchiveCopyService {
                 .owner(newOwner)
                 .title(title)
                 .theme(original.getTheme())
-                .primaryColor(original.getPrimaryColor())
+                .designKey(original.getDesignKey())
                 .originArchive(original)
                 .build();
         archiveRepository.save(copy);
@@ -83,7 +83,7 @@ public class ArchiveCopyService {
                 .owner(newOwner)
                 .title(title)
                 .theme(original.getTheme())
-                .primaryColor(original.getPrimaryColor())
+                .designKey(original.getDesignKey())
                 .originArchive(original)
                 .layoutTemplate(layoutTemplateOf(original))
                 .build();

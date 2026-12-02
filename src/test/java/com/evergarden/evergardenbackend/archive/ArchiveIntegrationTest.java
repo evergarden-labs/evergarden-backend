@@ -70,7 +70,7 @@ class ArchiveIntegrationTest extends IntegrationTest {
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"제주 여행","theme":"POLAROID"}
+                                {"title":"제주 여행","theme":"POLAROID","designKey":"polaroid_white"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.startDate").doesNotExist())

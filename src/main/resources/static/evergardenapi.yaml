@@ -1986,7 +1986,7 @@ paths:
       summary: 아카이브 생성
       x-user-stories: [ARCH-01]
       description: |
-        이름·테마·대표 색상을 정해 빈 아카이브를 만듭니다. 사진은 이후 ARCH-06으로 채웁니다.
+        이름·테마·디자인(표지·틀)을 정해 빈 아카이브를 만듭니다(ADR-071). 사진은 이후 ARCH-06으로 채웁니다.
         여행 일정을 함께 연결할 수 있지만 필수가 아닙니다 —
         계획 없이 다녀와 사진만 정리하는 경우가 있어 `tripId`는 생략 가능합니다(ADR-001).
 
@@ -2154,7 +2154,7 @@ paths:
       summary: 아카이브 정보 수정
       x-user-stories: [ARCH-02]
       description: |
-        아카이브의 이름·테마·대표 색상을 바꿉니다. 보내지 않은 필드는 그대로 둡니다.
+        아카이브의 이름·테마·디자인(표지·틀)을 바꿉니다(ADR-071). 보내지 않은 필드는 그대로 둡니다.
         배치된 사진을 고치는 것은 `.../items` 오퍼레이션들입니다.
 
         **여행 기간은 여기서 바꿀 수 없습니다** — 사진 촬영 시각에서 계산되는 값입니다(ADR-030).
@@ -2608,7 +2608,7 @@ paths:
       description: |
         커뮤니티 게시물에 공유된 아카이브의 **틀만** 내 아카이브로 복제합니다.
 
-        가져오는 것: 테마, 대표 색상, 항목들의 배치와 순서
+        가져오는 것: 테마, 디자인 키, 항목들의 배치와 순서
         가져오지 않는 것: **사진·영상, 지역, 캡션**
 
         빈 자리만 있는 아카이브가 만들어지고 내 사진으로 채우게 됩니다.
@@ -5602,14 +5602,17 @@ components:
 
     ArchiveCreateRequest:
       type: object
-      required: [title, theme]
+      required: [title, theme, designKey]
       properties:
         title: { type: string, minLength: 1, maxLength: 60 }
         theme: { $ref: '#/components/schemas/ArchiveTheme' }
-        primaryColor:
-          type: [string, 'null']
-          pattern: '^#[0-9A-Fa-f]{6}$'
-          description: 대표 색상
+        designKey:
+          type: string
+          pattern: '^(cover|polaroid|tape)_[a-z]{2,30}$'
+          description: |
+            앱에 내장된 디자인 그림의 키(ADR-071). 접두어가 테마와 맞아야 합니다 —
+            BOOK·ALBUM은 `cover_`, POLAROID는 `polaroid_`, SCRAPBOOK은 `tape_`.
+            정확한 키 목록은 고정하지 않습니다 — 형식만 검사합니다
         tripId:
           type: [integer, 'null']
           format: int64
@@ -5619,12 +5622,14 @@ components:
 
     ArchiveSummary:
       type: object
-      required: [archiveId, title, theme, collaborationStatus, itemCount, myRole, createdAt]
+      required: [archiveId, title, theme, designKey, collaborationStatus, itemCount, myRole, createdAt]
       properties:
         archiveId: { type: integer, format: int64 }
         title: { type: string }
         theme: { $ref: '#/components/schemas/ArchiveTheme' }
-        primaryColor: { type: [string, 'null'] }
+        designKey:
+          type: string
+          description: 앱에 내장된 디자인 그림의 키(ADR-071)
         coverImageUrl:
           type: [string, 'null']
           format: uri
@@ -5749,14 +5754,18 @@ components:
 
     ArchiveUpdateRequest:
       type: object
-      description: 보내지 않은 필드는 변경하지 않습니다
+      description: |
+        보내지 않은 필드는 변경하지 않습니다.
+        **`theme`을 보낼 때는 `designKey`도 항상 같이 보내야 합니다**(ADR-071) —
+        서버가 테마 변경에 맞춰 디자인 키를 대신 바꿔주지 않습니다. 접두어가
+        테마와 안 맞으면 `INVALID_REQUEST`입니다
       minProperties: 1
       properties:
         title: { type: string, minLength: 1, maxLength: 60 }
         theme: { $ref: '#/components/schemas/ArchiveTheme' }
-        primaryColor:
+        designKey:
           type: [string, 'null']
-          pattern: '^#[0-9A-Fa-f]{6}$'
+          pattern: '^(cover|polaroid|tape)_[a-z]{2,30}$'
 
     # --- 커뮤니티 ---
 

@@ -77,7 +77,8 @@ class ArchivePingRecoveryIntegrationTest extends IntegrationTest {
     void 쫓겨난_뒤_ping으로_복구() throws Exception {
         User user = userRepository.save(User.builder().nickname("실시간테스터").build());
         Archive archive = archiveRepository.save(
-                Archive.builder().owner(user).title("실시간 테스트").theme(ArchiveTheme.POLAROID).build());
+                Archive.builder().owner(user).title("실시간 테스트").theme(ArchiveTheme.POLAROID)
+                        .designKey("polaroid_white").build());
         collaboratorRepository.save(ArchiveCollaborator.owner(archive, user, LocalDateTime.now()));
         String accessToken = tokenProvider.issueAccessToken(user.getId(), Role.USER);
 
