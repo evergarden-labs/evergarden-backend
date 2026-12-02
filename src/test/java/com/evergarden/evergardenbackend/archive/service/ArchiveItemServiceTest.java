@@ -15,6 +15,7 @@ import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveLayout;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveTheme;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
+import com.evergarden.evergardenbackend.archive.repository.ArchiveDecorationRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
@@ -44,6 +45,7 @@ class ArchiveItemServiceTest {
     private final ArchiveRepository archiveRepository = mock(ArchiveRepository.class);
     private final ArchiveItemRepository archiveItemRepository = mock(ArchiveItemRepository.class);
     private final ArchiveCollaboratorRepository collaboratorRepository = mock(ArchiveCollaboratorRepository.class);
+    private final ArchiveDecorationRepository decorationRepository = mock(ArchiveDecorationRepository.class);
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final ArchiveAccessGuard accessGuard = mock(ArchiveAccessGuard.class);
     private final ArchiveMapper archiveMapper =
@@ -52,7 +54,7 @@ class ArchiveItemServiceTest {
             mock(org.springframework.context.ApplicationEventPublisher.class);
 
     private final ArchiveItemService service = new ArchiveItemService(
-            archiveRepository, archiveItemRepository, collaboratorRepository,
+            archiveRepository, archiveItemRepository, collaboratorRepository, decorationRepository,
             mediaRepository, accessGuard, archiveMapper, eventPublisher);
 
     private final AtomicLong nextId = new AtomicLong(1);
@@ -67,6 +69,7 @@ class ArchiveItemServiceTest {
         ReflectionTestUtils.setField(archive, "id", 10L);
         given(archiveRepository.findById(10L)).willReturn(Optional.of(archive));
         given(collaboratorRepository.findByArchive(archive)).willReturn(List.of());
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(archive)).willReturn(List.of());
     }
 
     private Media readyImage(Long uploaderId, LocalDateTime takenAt) {

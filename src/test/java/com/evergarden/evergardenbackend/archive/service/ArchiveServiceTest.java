@@ -18,6 +18,7 @@ import com.evergarden.evergardenbackend.archive.dto.ArchiveUpdateRequest;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveTheme;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
+import com.evergarden.evergardenbackend.archive.repository.ArchiveDecorationRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
@@ -46,6 +47,7 @@ class ArchiveServiceTest {
     private final ArchiveRepository archiveRepository = mock(ArchiveRepository.class);
     private final ArchiveItemRepository archiveItemRepository = mock(ArchiveItemRepository.class);
     private final ArchiveCollaboratorRepository collaboratorRepository = mock(ArchiveCollaboratorRepository.class);
+    private final ArchiveDecorationRepository decorationRepository = mock(ArchiveDecorationRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final TripRepository tripRepository = mock(TripRepository.class);
     private final ArchiveAccessGuard accessGuard = mock(ArchiveAccessGuard.class);
@@ -53,7 +55,7 @@ class ArchiveServiceTest {
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 
     private final ArchiveService archiveService = new ArchiveService(
-            archiveRepository, archiveItemRepository, collaboratorRepository,
+            archiveRepository, archiveItemRepository, collaboratorRepository, decorationRepository,
             userRepository, tripRepository, accessGuard, archiveMapper, eventPublisher);
 
     @BeforeEach
@@ -63,6 +65,7 @@ class ArchiveServiceTest {
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(archiveItemRepository.findByArchiveOrderBySortOrderAsc(any())).willReturn(List.of());
         given(collaboratorRepository.findByArchive(any())).willReturn(List.of());
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(any())).willReturn(List.of());
     }
 
     private ArchiveCreateRequest createRequest(Long tripId) {

@@ -109,6 +109,9 @@ destination: /topic/archives/{archiveId}
 | `layout.replaced` | 레이아웃을 일괄 변경했을 때 | 전체 `ArchiveItem` 배열 |
 | `cover.changed` | 대표 사진을 바꿨을 때 | `{ "itemId": 34 }` |
 | `archive.updated` | 이름·테마·디자인 키를 바꿨을 때(ADR-071) | 바뀐 필드만 |
+| `decoration.added` | 스티커·깃발을 붙였을 때(ADR-072) | 추가된 `ArchiveDecoration` |
+| `decoration.updated` | 스티커 위치·크기·회전·순서를 바꿨을 때 | 바뀐 `ArchiveDecoration` 하나 |
+| `decoration.removed` | 스티커를 뗐을 때 | `{ "decorationId": 12 }` |
 | `collaboration.closed` | 공동 편집이 종료됐을 때 | 없음 |
 | `editor.joined` | 누가 접속했을 때 | 접속한 사람의 `Collaborator` |
 | `editor.left` | 누가 나갔을 때 | `{ "userId": 7 }` |

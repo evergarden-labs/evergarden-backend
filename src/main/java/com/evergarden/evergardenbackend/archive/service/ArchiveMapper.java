@@ -1,11 +1,13 @@
 package com.evergarden.evergardenbackend.archive.service;
 
+import com.evergarden.evergardenbackend.archive.dto.ArchiveDecorationResponse;
 import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
 import com.evergarden.evergardenbackend.archive.dto.ArchiveItemResponse;
 import com.evergarden.evergardenbackend.archive.dto.ArchiveSummary;
 import com.evergarden.evergardenbackend.archive.dto.CollaboratorResponse;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveCollaborator;
+import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
 import com.evergarden.evergardenbackend.archive.entity.CollaboratorRole;
 import com.evergarden.evergardenbackend.media.dto.MediaResponse;
@@ -30,12 +32,16 @@ public class ArchiveMapper {
     }
 
     public ArchiveDetail toDetail(Archive archive, List<ArchiveItem> items,
-                                  List<ArchiveCollaborator> collaborators, Long viewerId) {
+                                  List<ArchiveCollaborator> collaborators,
+                                  List<ArchiveDecoration> decorations, Long viewerId) {
         List<ArchiveItemResponse> itemResponses = items.stream()
                 .map(item -> toItemResponse(archive, item))
                 .toList();
         List<CollaboratorResponse> collaboratorResponses = collaborators.stream()
                 .map(this::toCollaboratorResponse)
+                .toList();
+        List<ArchiveDecorationResponse> decorationResponses = decorations.stream()
+                .map(this::toDecorationResponse)
                 .toList();
         return new ArchiveDetail(
                 archive.getId(), archive.getTitle(), archive.getTheme(), archive.getDesignKey(),
@@ -43,13 +49,18 @@ public class ArchiveMapper {
                 archive.getCollaborationStatus(), myRole(archive, viewerId), linkedTripId(archive),
                 archive.getCreatedAt(), itemResponses, collaboratorResponses,
                 archive.getOriginArchive() != null ? archive.getOriginArchive().getId() : null,
-                archive.getLayoutTemplate());
+                archive.getLayoutTemplate(), decorationResponses);
     }
 
     public ArchiveItemResponse toItemResponse(Archive archive, ArchiveItem item) {
         boolean isCover = archive.getCoverItem() != null && archive.getCoverItem().getId().equals(item.getId());
         return new ArchiveItemResponse(item.getId(), mediaMapper.toResponse(item.getMedia()),
                 item.getSortOrder(), item.getLayout(), item.getCaption(), isCover);
+    }
+
+    public ArchiveDecorationResponse toDecorationResponse(ArchiveDecoration decoration) {
+        return new ArchiveDecorationResponse(decoration.getId(), decoration.getStickerKey(),
+                decoration.getLayout(), decoration.getZOrder(), decoration.getCreatedBy().getId());
     }
 
     /** 대표 사진(ARCH-08)의 썸네일. 썸네일이 없으면(HEIC 등 생성 실패) 원본으로 대신한다. */

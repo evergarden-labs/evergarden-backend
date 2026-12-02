@@ -3,9 +3,11 @@ package com.evergarden.evergardenbackend.archive.service;
 import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveCollaborator;
+import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveLayoutSlot;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
+import com.evergarden.evergardenbackend.archive.repository.ArchiveDecorationRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.community.entity.Post;
@@ -32,6 +34,7 @@ public class ArchiveCopyService {
     private final ArchiveRepository archiveRepository;
     private final ArchiveItemRepository archiveItemRepository;
     private final ArchiveCollaboratorRepository collaboratorRepository;
+    private final ArchiveDecorationRepository decorationRepository;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
     private final ArchiveAccessGuard accessGuard;
@@ -60,6 +63,7 @@ public class ArchiveCopyService {
         collaboratorRepository.save(ArchiveCollaborator.owner(copy, newOwner, LocalDateTime.now()));
 
         copyItems(original, copy);
+        copyDecorations(original, copy);
         copy.refreshPeriod(original.getStartDate(), original.getEndDate());
 
         return toDetail(copy, userId);
@@ -89,6 +93,7 @@ public class ArchiveCopyService {
                 .build();
         archiveRepository.save(copy);
         collaboratorRepository.save(ArchiveCollaborator.owner(copy, newOwner, LocalDateTime.now()));
+        copyDecorations(original, copy);
 
         return toDetail(copy, userId);
     }
@@ -116,6 +121,26 @@ public class ArchiveCopyService {
         }
     }
 
+    /**
+     * 스티커를 그대로 복사한다(ADR-072). 미디어 의존이 없는 순수 데이터라 파일 복제
+     * 없이 행만 복사하면 된다. ARCH-15·16 둘 다 "틀"로 취급해 복제한다 — 개인 사진이
+     * 아니라 꾸밈이기 때문이다. 원래 붙인 사람({@code createdBy})도 그대로 유지한다
+     * ({@code copyItems}가 {@code media.uploader}를 바꾸지 않는 것과 같은 원칙).
+     */
+    private void copyDecorations(Archive original, Archive copy) {
+        List<ArchiveDecoration> originalDecorations = decorationRepository.findByArchiveOrderByZOrderAsc(original);
+        List<ArchiveDecoration> copiedDecorations = originalDecorations.stream()
+                .map(decoration -> ArchiveDecoration.builder()
+                        .archive(copy)
+                        .stickerKey(decoration.getStickerKey())
+                        .layout(decoration.getLayout())
+                        .zOrder(decoration.getZOrder())
+                        .createdBy(decoration.getCreatedBy())
+                        .build())
+                .toList();
+        decorationRepository.saveAll(copiedDecorations);
+    }
+
     private List<ArchiveLayoutSlot> layoutTemplateOf(Archive original) {
         return archiveItemRepository.findByArchiveOrderBySortOrderAsc(original).stream()
                 .map(item -> new ArchiveLayoutSlot(item.getSortOrder(), item.getLayout()))
@@ -130,6 +155,7 @@ public class ArchiveCopyService {
     private ArchiveDetail toDetail(Archive archive, Long userId) {
         List<ArchiveItem> items = archiveItemRepository.findByArchiveOrderBySortOrderAsc(archive);
         List<ArchiveCollaborator> collaborators = collaboratorRepository.findByArchive(archive);
-        return archiveMapper.toDetail(archive, items, collaborators, userId);
+        List<ArchiveDecoration> decorations = decorationRepository.findByArchiveOrderByZOrderAsc(archive);
+        return archiveMapper.toDetail(archive, items, collaborators, decorations, userId);
     }
 }

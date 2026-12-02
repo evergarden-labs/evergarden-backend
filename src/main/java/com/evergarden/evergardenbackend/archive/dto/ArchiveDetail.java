@@ -29,5 +29,6 @@ public record ArchiveDetail(
         List<ArchiveItemResponse> items,
         List<CollaboratorResponse> collaborators,
         Long originArchiveId,
-        List<ArchiveLayoutSlot> layoutTemplate) {
+        List<ArchiveLayoutSlot> layoutTemplate,
+        List<ArchiveDecorationResponse> decorations) {
 }
