@@ -232,6 +232,18 @@ class ArchiveServiceTest {
     }
 
     @Test
+    @DisplayName("테마와 디자인 키를 둘 다 보내도 서로 안 맞으면 INVALID_REQUEST(ADR-071)")
+    void 수정_테마와_디자인키_둘다_불일치() {
+        Archive archive = archiveOwnedBy(USER_ID); // POLAROID / polaroid_white
+        given(archiveRepository.findById(1L)).willReturn(Optional.of(archive));
+
+        assertThatThrownBy(() -> archiveService.update(
+                USER_ID, 1L, new ArchiveUpdateRequest(null, ArchiveTheme.BOOK, "polaroid_white")))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
     @DisplayName("BOOK↔ALBUM 전환은 같은 cover_ 키를 유지한 채 통과한다(ADR-071)")
     void 수정_BOOK_ALBUM_전환_같은키() {
         User owner = User.builder().nickname("주인").build();
