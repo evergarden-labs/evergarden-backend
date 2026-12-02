@@ -2,7 +2,7 @@
 
 > 최종 수정 2026-11-30 · 근거 문서 5종 중 하나
 >
-> 테이블 25개. 모든 테이블은 `created_at`·`updated_at`을 가지며 아래 표에서는 생략했습니다
+> 테이블 26개. 모든 테이블은 `created_at`·`updated_at`을 가지며 아래 표에서는 생략했습니다
 > (`post_likes`처럼 수정될 일이 없는 테이블은 `created_at`만).
 >
 > 설계 근거는 `docs/decisions.md`(ADR)에 있습니다. 각 컬럼의 비고에 ADR 번호를 달았습니다.
@@ -218,6 +218,17 @@
 | `sort_order` | SMALLINT |  | N |  |
 | `layout` | JSONB |  | N | {x, y, width, height, rotation} — 캔버스 폭 기준 비율 |
 | `caption` | VARCHAR(300) |  | Y | 사진에 붙인 짧은 글 (ADR-029) |
+
+## `archive_decorations` · 붙인 스티커·깃발 한 개 (ADR-072)
+
+| 컬럼 | 타입 | 키 | NULL | 비고 |
+|---|---|---|---|---|
+| `id` | BIGSERIAL | PK | N |  |
+| `archive_id` | BIGINT | FK | N | → archives. ON DELETE CASCADE |
+| `sticker_key` | VARCHAR(40) |  | N | 앱 내장 스티커 그림의 키. `^(st|flag)_[a-z]{2,30}$` 형식만 검사, 목록은 서버에 고정하지 않음 |
+| `layout` | JSONB |  | N | {x, y, width, height, rotation} — `archive_items.layout`과 같은 좌표계(캔버스 폭 기준 비율) |
+| `z_order` | SMALLINT |  | N | 스티커끼리의 앞뒤 순서. 항상 사진 위에 그린다 |
+| `created_by` | BIGINT | FK | N | → users. 공동 편집에서 누가 붙였는지 표시용 |
 
 ## `archive_collaborators` · 공동 편집자
 

@@ -1,11 +1,11 @@
 # 결정 기록 (ADR)
 
-> 최종 수정 2026-12-01 · 근거 문서 4종 중 하나
+> 최종 수정 2026-12-02 · 근거 문서 4종 중 하나
 >
 > 이 문서는 **"왜 이렇게 정했는가"**를 남기는 곳입니다.
 > 스키마나 명세만 봐서는 이유를 알 수 없는 결정들을 모았습니다.
 >
-> - 무엇을 만드는가 → `docs/user-stories.tsv` (104행)
+> - 무엇을 만드는가 → `docs/user-stories.tsv` (106행)
 > - 데이터가 어떻게 생겼는가 → `docs/erd.md` (테이블 25개)
 > - 실패하면 뭐라고 답하는가 → `docs/error-codes.md`
 > - **왜 그렇게 정했는가 → 이 문서**
@@ -1317,6 +1317,45 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 `ArchiveTheme.designKeyPrefix()`·`matchesDesignKey()`(신규) / `ArchiveService.create()`·
 `update()` / `ArchiveCopyService.duplicate()`·`importShared()` / `docs/realtime-editing.md`의
 `archive.updated` 이벤트 설명
+
+---
+
+### ADR-072 · 아카이브 꾸미기 스티커는 별도 테이블로 둔다. 사진과 같은 좌표계를 쓴다
+
+사용자가 아카이브에 스티커·깃발을 원하는 위치에 붙이고, 옮기고, 지울 수 있게
+합니다(ARCH-19·20). 그림은 앱에 내장하고(ADR-071과 같은 방식) 서버는
+`sticker_key`만 저장합니다.
+
+**`archive_items`가 아니라 새 테이블 `archive_decorations`(V13)에 둡니다** —
+`ArchiveItem.media`가 `NOT NULL`이라, 미디어 없는 꾸밈 요소를 같은 테이블에
+넣으면 그 제약이 깨집니다. 좌표계는 `ArchiveLayout`(x/y/width/height/rotation,
+캔버스 폭 기준 비율)을 그대로 재사용합니다 — 사진과 스티커가 같은 캔버스 위에
+있으니 좌표계가 같아야 위치가 맞습니다.
+
+**범위 검증과 총량 제한은 이 기능에서 처음 도입합니다** — `layout`의 x/y/width/height는
+0~1, `rotation`은 −180~180이어야 하고(`ArchiveItemService.validateLayout()`과 같은
+방식으로 서비스 레이어에서 직접 검사, DB 제약은 아님), 아카이브 하나당 스티커는
+최대 100개입니다. 기존 `archive_items`는 요청 1건당 개수만 제한했지(`@Size(max=20)`)
+아카이브 전체 총량을 세는 로직이 없었습니다.
+
+**테마·디자인이 바뀌어도 스티커는 그대로 둡니다** — 서버가 옮기거나 지우지
+않습니다. `Archive.update()`가 테마를 바꿔도 배치를 다시 계산하지 않는 것과
+같은 원칙입니다(ADR-071).
+
+**권한은 사진 편집과 같습니다** — `ArchiveAccessGuard.checkEditable()`을 그대로
+씁니다. 소유자·`JOINED` 공동편집자만 가능하고, 종료된 공동 편집은
+`COLLABORATION_CLOSED`, 참여자가 아니면 `NOT_RESOURCE_OWNER`입니다.
+
+**복제·가져오기(ARCH-15·16) 둘 다 스티커를 복제합니다** — 스티커는 개인 사진이
+아니라 "틀"에 해당한다고 보았습니다. 미디어 의존이 없는 순수 데이터(키·위치·순서)라
+파일 복제 없이 행만 복사하면 됩니다. 원래 붙인 사람(`created_by`)도 그대로
+유지합니다 — `copyItems()`가 `media.uploader`를 바꾸지 않는 것과 같은 원칙입니다.
+
+**영향** — ARCH-19·20(신규 유저 스토리) / `archive_decorations` 테이블(마이그레이션 V13) /
+`ArchiveDecoration`·`ArchiveDecorationService`·`ArchiveDecorationController`(신규) /
+`ArchiveCopyService.duplicate()`·`importShared()`(스티커 복제 추가) /
+`ArchiveMapper.toDetail()`(`decorations` 필드 추가) / `ARCHIVE_DECORATION_NOT_FOUND` 코드 신설 /
+`docs/realtime-editing.md`에 `decoration.added`·`updated`·`removed` 이벤트 추가
 
 ---
 

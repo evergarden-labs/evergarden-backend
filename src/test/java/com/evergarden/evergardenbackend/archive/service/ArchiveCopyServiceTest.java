@@ -9,10 +9,12 @@ import static org.mockito.Mockito.mock;
 
 import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
+import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveLayout;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveTheme;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
+import com.evergarden.evergardenbackend.archive.repository.ArchiveDecorationRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.community.entity.Post;
@@ -43,6 +45,7 @@ class ArchiveCopyServiceTest {
     private final ArchiveRepository archiveRepository = mock(ArchiveRepository.class);
     private final ArchiveItemRepository archiveItemRepository = mock(ArchiveItemRepository.class);
     private final ArchiveCollaboratorRepository collaboratorRepository = mock(ArchiveCollaboratorRepository.class);
+    private final ArchiveDecorationRepository decorationRepository = mock(ArchiveDecorationRepository.class);
     private final PostRepository postRepository = mock(PostRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ArchiveAccessGuard accessGuard = mock(ArchiveAccessGuard.class);
@@ -50,7 +53,7 @@ class ArchiveCopyServiceTest {
             new ArchiveMapper(new MediaMapper(mock(MediaStorageService.class)));
 
     private final ArchiveCopyService service = new ArchiveCopyService(
-            archiveRepository, archiveItemRepository, collaboratorRepository,
+            archiveRepository, archiveItemRepository, collaboratorRepository, decorationRepository,
             postRepository, userRepository, accessGuard, archiveMapper);
 
     private final AtomicLong nextId = new AtomicLong(100);
@@ -61,6 +64,7 @@ class ArchiveCopyServiceTest {
         ReflectionTestUtils.setField(user, "id", USER_ID);
         given(userRepository.getReferenceById(USER_ID)).willReturn(user);
         given(collaboratorRepository.findByArchive(any())).willReturn(List.of());
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(any())).willReturn(List.of());
         // IDENTITY 전략을 흉내낸다
         given(archiveRepository.save(any())).willAnswer(inv -> {
             Archive a = inv.getArgument(0);
@@ -95,6 +99,17 @@ class ArchiveCopyServiceTest {
             archive.changeCover(items.get(0));
         }
         return archive;
+    }
+
+    private ArchiveDecoration decorationOf(Archive archive) {
+        ArchiveDecoration decoration = ArchiveDecoration.builder()
+                .archive(archive).stickerKey("st_heart")
+                .layout(new ArchiveLayout(0.2, 0.3, 0.1, 0.1, 0))
+                .zOrder((short) 1)
+                .createdBy(archive.getOwner())
+                .build();
+        ReflectionTestUtils.setField(decoration, "id", 900L);
+        return decoration;
     }
 
     // ── duplicate ────────────────────────────────────────────────
@@ -164,6 +179,30 @@ class ArchiveCopyServiceTest {
         assertThat(capturedCopies).allMatch(item -> item.getArchive() != original);
     }
 
+    @Test
+    @DisplayName("스티커도 그대로 복사된다(ADR-072) — 원래 붙인 사람도 유지")
+    void 스티커_복사() {
+        Archive original = originalArchive(0, false);
+        given(archiveRepository.findById(1L)).willReturn(Optional.of(original));
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(original))
+                .willReturn(List.of(decorationOf(original)));
+        List<ArchiveDecoration> capturedDecorations = new java.util.ArrayList<>();
+        given(decorationRepository.saveAll(any())).willAnswer(inv -> {
+            List<ArchiveDecoration> decorations = inv.getArgument(0);
+            capturedDecorations.addAll(decorations);
+            return decorations;
+        });
+
+        service.duplicate(USER_ID, 1L, null);
+
+        assertThat(capturedDecorations).hasSize(1);
+        ArchiveDecoration copied = capturedDecorations.get(0);
+        assertThat(copied.getStickerKey()).isEqualTo("st_heart");
+        assertThat(copied.getZOrder()).isEqualTo((short) 1);
+        assertThat(copied.getCreatedBy()).isEqualTo(original.getOwner());
+        assertThat(copied.getArchive()).isNotSameAs(original);
+    }
+
     // ── importShared ─────────────────────────────────────────────
 
     @Test
@@ -215,5 +254,27 @@ class ArchiveCopyServiceTest {
         assertThat(result.items()).isEmpty();
         assertThat(result.layoutTemplate()).hasSize(2);
         assertThat(result.layoutTemplate().get(0).sortOrder()).isEqualTo((short) 1);
+    }
+
+    @Test
+    @DisplayName("가져오기도 스티커를 복사한다 — 사진과 달리 '틀'로 취급한다(ADR-072)")
+    void 가져오기_스티커_복사() {
+        Archive original = originalArchive(0, false);
+        Post post = Post.builder().author(mock(User.class)).content("c")
+                .shareType(ShareType.ARCHIVE).sharedArchive(original).build();
+        given(postRepository.findById(1L)).willReturn(Optional.of(post));
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(original))
+                .willReturn(List.of(decorationOf(original)));
+        List<ArchiveDecoration> capturedDecorations = new java.util.ArrayList<>();
+        given(decorationRepository.saveAll(any())).willAnswer(inv -> {
+            List<ArchiveDecoration> decorations = inv.getArgument(0);
+            capturedDecorations.addAll(decorations);
+            return decorations;
+        });
+
+        service.importShared(USER_ID, 1L, "가져온 제목");
+
+        assertThat(capturedDecorations).hasSize(1);
+        assertThat(capturedDecorations.get(0).getStickerKey()).isEqualTo("st_heart");
     }
 }

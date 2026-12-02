@@ -16,6 +16,7 @@ import com.evergarden.evergardenbackend.archive.entity.ArchiveTheme;
 import com.evergarden.evergardenbackend.archive.entity.CollaborationStatus;
 import com.evergarden.evergardenbackend.archive.entity.CollaboratorStatus;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
+import com.evergarden.evergardenbackend.archive.repository.ArchiveDecorationRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
@@ -43,6 +44,7 @@ class ArchiveCollaborationServiceTest {
     private final ArchiveRepository archiveRepository = mock(ArchiveRepository.class);
     private final ArchiveItemRepository archiveItemRepository = mock(ArchiveItemRepository.class);
     private final ArchiveCollaboratorRepository collaboratorRepository = mock(ArchiveCollaboratorRepository.class);
+    private final ArchiveDecorationRepository decorationRepository = mock(ArchiveDecorationRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ArchiveAccessGuard accessGuard = mock(ArchiveAccessGuard.class);
     private final ArchiveMapper archiveMapper = mock(ArchiveMapper.class);
@@ -54,7 +56,7 @@ class ArchiveCollaborationServiceTest {
     private final MediaMapper mediaMapper = mock(MediaMapper.class);
 
     private final ArchiveCollaborationService service = new ArchiveCollaborationService(
-            archiveRepository, archiveItemRepository, collaboratorRepository,
+            archiveRepository, archiveItemRepository, collaboratorRepository, decorationRepository,
             userRepository, accessGuard, archiveMapper, editorRegistry, eventPublisher, notificationService,
             mediaMapper);
 
@@ -72,6 +74,7 @@ class ArchiveCollaborationServiceTest {
         invitee = User.builder().nickname("동행자").build();
         ReflectionTestUtils.setField(invitee, "id", INVITEE_ID);
         given(collaboratorRepository.findByArchive(archive)).willReturn(List.of());
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(archive)).willReturn(List.of());
     }
 
     private ArchiveCollaborator collaboratorWith(CollaboratorStatus status) {

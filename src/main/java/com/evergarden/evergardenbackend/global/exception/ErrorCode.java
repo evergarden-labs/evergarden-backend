@@ -55,6 +55,7 @@ public enum ErrorCode {
     REGION_NOT_FOUND(HttpStatus.NOT_FOUND, "지역을 찾을 수 없습니다."),
     ARCHIVE_NOT_FOUND(HttpStatus.NOT_FOUND, "아카이브를 찾을 수 없습니다."),
     ARCHIVE_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "아카이브 항목을 찾을 수 없습니다."),
+    ARCHIVE_DECORATION_NOT_FOUND(HttpStatus.NOT_FOUND, "꾸밈 요소를 찾을 수 없습니다."),
     MEDIA_NOT_FOUND(HttpStatus.NOT_FOUND, "사진 또는 영상을 찾을 수 없습니다."),
     TIME_CAPSULE_NOT_FOUND(HttpStatus.NOT_FOUND, "타임캡슐을 찾을 수 없습니다."),
     POST_NOT_FOUND(HttpStatus.NOT_FOUND, "게시물을 찾을 수 없습니다."),

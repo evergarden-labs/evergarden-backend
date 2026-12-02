@@ -5,10 +5,12 @@ import com.evergarden.evergardenbackend.archive.dto.CollaborationSession;
 import com.evergarden.evergardenbackend.archive.dto.CollaboratorResponse;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveCollaborator;
+import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
 import com.evergarden.evergardenbackend.archive.entity.CollaboratorStatus;
 import com.evergarden.evergardenbackend.archive.event.ArchiveRealtimeEvent;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveCollaboratorRepository;
+import com.evergarden.evergardenbackend.archive.repository.ArchiveDecorationRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.archive.repository.ArchiveRepository;
 import com.evergarden.evergardenbackend.archive.websocket.ArchiveEditorRegistry;
@@ -45,6 +47,7 @@ public class ArchiveCollaborationService {
     private final ArchiveRepository archiveRepository;
     private final ArchiveItemRepository archiveItemRepository;
     private final ArchiveCollaboratorRepository collaboratorRepository;
+    private final ArchiveDecorationRepository decorationRepository;
     private final UserRepository userRepository;
     private final ArchiveAccessGuard accessGuard;
     private final ArchiveMapper archiveMapper;
@@ -169,6 +172,7 @@ public class ArchiveCollaborationService {
     private ArchiveDetail toDetail(Archive archive, Long userId) {
         List<ArchiveItem> items = archiveItemRepository.findByArchiveOrderBySortOrderAsc(archive);
         List<ArchiveCollaborator> collaborators = collaboratorRepository.findByArchive(archive);
-        return archiveMapper.toDetail(archive, items, collaborators, userId);
+        List<ArchiveDecoration> decorations = decorationRepository.findByArchiveOrderByZOrderAsc(archive);
+        return archiveMapper.toDetail(archive, items, collaborators, decorations, userId);
     }
 }

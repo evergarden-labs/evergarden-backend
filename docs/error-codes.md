@@ -1,12 +1,12 @@
 # 오류 코드 표 (초안)
 
-> **상태: 유저 스토리 카탈로그(104행) 확정본 기준** · 최종 수정 2026-12-01
+> **상태: 유저 스토리 카탈로그(106행) 확정본 기준** · 최종 수정 2026-12-02
 >
 > 이 문서는 `evergardenapi.yaml`을 작성하기 위한 **근거 문서**입니다.
 > API 명세는 여기 있는 코드만 사용하며, 여기 없는 코드를 새로 만들지 않습니다.
 > 새 코드가 필요하면 **이 문서를 먼저 고치고** 명세를 갱신합니다.
 >
-> 근거: `docs/user-stories.tsv`(104행) · `docs/erd.md`(테이블 25개) · COMMON-01 ~ COMMON-07
+> 근거: `docs/user-stories.tsv`(106행) · `docs/erd.md`(테이블 26개) · COMMON-01 ~ COMMON-07
 
 ---
 
@@ -150,6 +150,7 @@
 | `REGION_NOT_FOUND` | 지역 코드 |
 | `ARCHIVE_NOT_FOUND` | 아카이브 |
 | `ARCHIVE_ITEM_NOT_FOUND` | 아카이브에 배치된 항목 |
+| `ARCHIVE_DECORATION_NOT_FOUND` | 아카이브에 붙인 스티커·깃발 |
 | `MEDIA_NOT_FOUND` | 사진·영상 |
 | `TIME_CAPSULE_NOT_FOUND` | 타임캡슐 |
 | `POST_NOT_FOUND` | 게시물 |
@@ -241,4 +242,4 @@
 | `409` 계열 전반 | ADR-006 (중복은 DB 제약으로 차단) |
 | `NICKNAME_DUPLICATED` | ADR-025 (닉네임 중복 비허용, `users.nickname` UNIQUE) · ADR-069 (사전 확인은 미리보기일 뿐 보장이 아님) |
 
-**총 56개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 15 · 409: 14 · 500·503: 2
+**총 57개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 16 · 409: 14 · 500·503: 2
