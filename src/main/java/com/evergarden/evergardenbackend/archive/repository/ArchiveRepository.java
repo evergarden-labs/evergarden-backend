@@ -34,6 +34,13 @@ public interface ArchiveRepository extends JpaRepository<Archive, Long> {
     /**
      * 이름 부분 일치 또는 기간 겹침으로 찾는다(ARCH-04). 기간이 없는 아카이브는
      * 기간 검색에 잡히지 않는다(ADR-030).
+     *
+     * <p>{@code keyword}·{@code from}·{@code to} 모두 {@code CAST}가 꼭 필요하다
+     * ({@code PlaceRepository.search()}에서 실제로 겪은 것과 같은 이유) — 둘 다 "오직
+     * {@code IS NULL}로만 쓰이는 자리"가 있어서다. {@code keyword}는
+     * {@code LOWER(bytea) 함수가 없다}는 500으로, {@code from}·{@code to}는
+     * {@code could not determine data type of parameter}로 증상만 다르게 나타난다 —
+     * 어느 쪽이든 Hibernate가 그 자리에서 타입 정보 없이 {@code null}만 바인딩해서다.
      */
     @Query("""
             SELECT a FROM Archive a
@@ -42,11 +49,11 @@ public interface ArchiveRepository extends JpaRepository<Archive, Long> {
                     WHERE ac.user.id = :userId
                       AND ac.status = com.evergarden.evergardenbackend.archive.entity.CollaboratorStatus.JOINED))
               AND (:cursorId IS NULL OR a.id < :cursorId)
-              AND (:keyword IS NULL OR LOWER(a.title) LIKE LOWER(CONCAT('%', :keyword, '%')))
-              AND ((:from IS NULL AND :to IS NULL) OR (
+              AND (:keyword IS NULL OR LOWER(a.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))
+              AND ((CAST(:from AS date) IS NULL AND CAST(:to AS date) IS NULL) OR (
                     a.startDate IS NOT NULL AND a.endDate IS NOT NULL
-                    AND (:from IS NULL OR a.endDate >= :from)
-                    AND (:to IS NULL OR a.startDate <= :to)))
+                    AND (CAST(:from AS date) IS NULL OR a.endDate >= :from)
+                    AND (CAST(:to AS date) IS NULL OR a.startDate <= :to)))
             ORDER BY a.id DESC
             """)
     List<Archive> search(@Param("userId") Long userId, @Param("cursorId") Long cursorId,

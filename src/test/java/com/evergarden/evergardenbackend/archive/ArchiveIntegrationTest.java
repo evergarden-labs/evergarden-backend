@@ -126,6 +126,15 @@ class ArchiveIntegrationTest extends IntegrationTest {
                 .isTrue();
     }
 
+    @Test
+    @DisplayName("keyword 없이 기간만으로 검색해도 500이 아니다(ARCH-04)")
+    void 검색_키워드없이_기간만() throws Exception {
+        mvc.perform(get("/archives/search?from=2026-01-01&to=2026-12-31")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+    }
+
     private Media readyMedia(LocalDateTime takenAt) {
         Media media = Media.builder()
                 .uploader(owner)
