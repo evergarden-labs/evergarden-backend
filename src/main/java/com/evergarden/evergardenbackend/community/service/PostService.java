@@ -181,14 +181,13 @@ public class PostService {
         return new LikeResult(post.getId(), post.getLikeCount(), true);
     }
 
-    /** 좋아요를 취소한다(COMM-19). */
+    /** 좋아요를 취소한다(COMM-19). 행을 실제로 지우고 좋아요 수를 줄인다. */
     public LikeResult unlike(Long userId, Long postId) {
         Post post = findActivePost(postId);
-        PostLikeId id = new PostLikeId(postId, userId);
-        if (!postLikeRepository.existsById(id)) {
+        // 지운 행 수로 판단한다 — 확인 후 지우면 동시 취소 때 두 번 줄어든다
+        if (postLikeRepository.deleteLike(new PostLikeId(postId, userId)) == 0) {
             throw new BusinessException(ErrorCode.NOT_LIKED);
         }
-        postLikeRepository.deleteById(id);
         post.decreaseLikeCount();
         return new LikeResult(post.getId(), post.getLikeCount(), false);
     }

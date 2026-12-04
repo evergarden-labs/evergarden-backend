@@ -18,6 +18,7 @@ import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ class CommunityIntegrationTest extends IntegrationTest {
     @Autowired UserRepository userRepository;
     @Autowired PostRepository postRepository;
     @Autowired RegionRepository regionRepository;
+    @Autowired EntityManager entityManager;
 
     User author;
     User other;
@@ -105,6 +107,36 @@ class CommunityIntegrationTest extends IntegrationTest {
                         .header("Authorization", "Bearer " + otherToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error.code").value("ALREADY_LIKED"));
+
+        // 좋아요 취소 — 행이 실제로 지워져야 한다. 목으로는 안 잡히던 버그:
+        // PostLike.isNew()가 항상 true라 deleteById가 조용히 무시되고 수만 줄었다
+        mvc.perform(delete("/posts/" + postId + "/like")
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(0))
+                .andExpect(jsonPath("$.data.likedByMe").value(false));
+
+        mvc.perform(get("/posts/" + postId)
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(0))
+                .andExpect(jsonPath("$.data.likedByMe").value(false));
+
+        mvc.perform(delete("/posts/" + postId + "/like")
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("NOT_LIKED"));
+
+        // 취소한 뒤 다시 누를 수 있어야 한다 (행이 남아 있으면 ALREADY_LIKED로 막힌다).
+        // 이 테스트는 요청들이 한 트랜잭션을 같이 써서 첫 좋아요 엔티티가 영속성 컨텍스트에 남아 있다.
+        // 실제로는 요청마다 컨텍스트가 따로라, 그와 같게 비우고 누른다
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(post("/posts/" + postId + "/like")
+                        .header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.likeCount").value(1))
+                .andExpect(jsonPath("$.data.likedByMe").value(true));
 
         // 댓글 — 작성하면 게시물의 commentCount가 오른다
         MvcResult commentResult = mvc.perform(post("/posts/" + postId + "/comments")
