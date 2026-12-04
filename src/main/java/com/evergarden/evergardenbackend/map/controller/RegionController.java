@@ -6,6 +6,8 @@ import com.evergarden.evergardenbackend.global.security.AuthPrincipal;
 import com.evergarden.evergardenbackend.map.dto.RegionDetail;
 import com.evergarden.evergardenbackend.map.service.RegionService;
 import com.evergarden.evergardenbackend.place.dto.PlaceSummary;
+import com.evergarden.evergardenbackend.place.dto.RegionListItem;
+import com.evergarden.evergardenbackend.place.entity.RegionLevel;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.List;
@@ -28,6 +30,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class RegionController {
 
     private final RegionService regionService;
+
+    @GetMapping
+    public ApiResponse<List<RegionListItem>> listRegions(
+            @RequestParam(required = false) RegionLevel level,
+            @RequestParam(required = false) String parentCode) {
+        return ApiResponse.of(regionService.listRegions(level, parentCode));
+    }
 
     @GetMapping("/{regionCode}")
     public ApiResponse<RegionDetail> getRegion(

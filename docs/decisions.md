@@ -1359,6 +1359,38 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 
 ---
 
+### ADR-073 · 지역 목록은 페이지 없이 한 번에 돌려주고, 전용 유저 스토리를 새로 만들지 않는다
+
+`GET /regions`를 새로 만듭니다(iOS 프론트 요청). `RegionSummary`(code·name·level)에
+`parentCode`·중심 좌표를 더한 `RegionListItem` 배열을 코드 오름차순으로 돌려줍니다.
+지역은 285건(시/도 16·시군구 269, `docs/place-data-sync.md`와 일치)뿐이고 콘텐츠랩
+동기화 전까지는 거의 안 바뀌어서, 페이지를 나누지 않습니다.
+
+**전용 유저 스토리를 새로 만들지 않습니다** — 이 오퍼레이션은 그 자체로 화면이
+아니라, PLAN-01(일정 생성)·PLAN-04(일정 수정)·PLAN-06(장소 검색)·COMM-02(지역별
+피드)가 전부 요구하는 `regionCode`를 얻을 방법이 없어서 추가하는 지원용
+엔드포인트입니다. `x-user-stories`에 네 스토리를 모두 적어 "누가 이걸 쓰는지"를
+남깁니다 — 한 오퍼레이션이 여러 스토리를 섬기는 선례는 이미 있습니다
+(`updateArchiveItem`이 `[ARCH-06, ARCH-07]`을 쓰는 것과 같은 방식).
+
+**`RegionSummary`를 고치지 않고 `RegionListItem`을 새로 만듭니다** — `RegionSummary`는
+이미 게시물·여행 일정 등 여러 응답에서 "지역 하나를 가볍게 가리킬 때" 재사용되고
+있어, 거기에 좌표·`parentCode`를 더하면 그 맥락들까지 영향을 받습니다. `RegionDetail`이
+이미 쓰는 "`RegionSummary`를 `allOf`로 확장" 방식을 그대로 따라 분리했습니다.
+
+**필터는 선택이고, 안 맞아도 오류가 아닙니다** — `level`·`parentCode`는 둘 다
+없어도 되고, `parentCode`가 존재하지 않는 코드여도 빈 배열만 돌려줍니다
+(`REGION_NOT_FOUND`를 던지지 않음) — 이 오퍼레이션은 "조건에 맞는 것 보여주기"이지
+"그 지역이 있는지 확인하기"가 아니기 때문입니다. `level`이 `SIDO`·`SIGUNGU`가
+아니면 열거형 바인딩 실패로 자동으로 `INVALID_REQUEST`가 됩니다(기존 공통 처리,
+새 코드 불필요).
+
+**영향** — PLAN-01·04·06, COMM-02 / `RegionListItem` 스키마(신규) /
+`RegionRepository.search()`(신규) / `RegionService.listRegions()`(신규) /
+`RegionController.listRegions()`(신규)
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.

@@ -20,6 +20,8 @@ import com.evergarden.evergardenbackend.global.security.Role;
 import com.evergarden.evergardenbackend.global.security.SecurityErrorResponder;
 import com.evergarden.evergardenbackend.map.dto.RegionDetail;
 import com.evergarden.evergardenbackend.map.service.RegionService;
+import com.evergarden.evergardenbackend.place.dto.RegionListItem;
+import com.evergarden.evergardenbackend.place.entity.RegionLevel;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import java.util.List;
@@ -56,6 +58,44 @@ class RegionControllerTest {
         User activeUser = User.builder().nickname("여행자").build();
         given(userRepository.findById(any())).willReturn(Optional.of(activeUser));
         accessToken = tokenProvider.issueAccessToken(1L, Role.USER);
+    }
+
+    // ── 지역 목록 ─────────────────────────────────────────
+
+    @Test
+    @DisplayName("로그인하지 않으면 401")
+    void 목록_비로그인() throws Exception {
+        mvc.perform(get("/regions"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("파라미터 없이 호출하면 둘 다 null로 서비스에 위임한다")
+    void 목록_정상() throws Exception {
+        given(regionService.listRegions(null, null))
+                .willReturn(List.of(mock(RegionListItem.class)));
+
+        mvc.perform(get("/regions").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+    }
+
+    @Test
+    @DisplayName("level·parentCode를 그대로 서비스에 위임한다")
+    void 목록_필터() throws Exception {
+        given(regionService.listRegions(RegionLevel.SIGUNGU, "11")).willReturn(List.of());
+
+        mvc.perform(get("/regions?level=SIGUNGU&parentCode=11")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("level이 SIDO·SIGUNGU가 아니면 INVALID_REQUEST")
+    void 목록_잘못된_level() throws Exception {
+        mvc.perform(get("/regions?level=CITY").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
     }
 
     // ── 지역 상세 ─────────────────────────────────────────
