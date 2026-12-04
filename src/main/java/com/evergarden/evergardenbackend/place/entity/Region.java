@@ -20,8 +20,10 @@ import lombok.NoArgsConstructor;
  * 시/도 · 시군구 마스터.
  *
  * <p>콘텐츠랩 코드를 자체 코드로 바꾸지 않고 그대로 기본키로 쓴다(ADR-004).
- * 관광지 조회 응답의 areacode를 매핑 없이 바로 조인할 수 있어야 해서다.
- * 그래서 이 엔티티만 {@code Long} 대신 {@code String} 식별자를 쓴다.
+ * 법정동 코드({@code ldongCode2}의 {@code lDongRegnCd}, 시군구는 여기에
+ * {@code lDongSignguCd}를 이어 붙인 값 — {@code docs/place-data-sync.md})라, 장소
+ * 동기화가 받는 {@code areaBasedList2} 응답의 같은 필드를 매핑 없이 바로 조인할 수
+ * 있어야 해서다. 그래서 이 엔티티만 {@code Long} 대신 {@code String} 식별자를 쓴다.
  */
 @Entity
 @Getter

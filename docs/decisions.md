@@ -57,9 +57,16 @@
 
 지역과 장소의 기본키에 한국관광 콘텐츠랩의 코드를 그대로 씁니다.
 
-**이유** — 관광지 조회 응답에 담겨 오는 `areacode`·`sigungucode`를 매핑 없이 바로 조인할 수 있습니다.
+**이유** — 관광지 목록 조회(`areaBasedList2`) 응답에 담겨 오는 법정동 코드
+(`lDongRegnCd`·`lDongSignguCd`)를 매핑 없이 바로 조인할 수 있습니다.
 자체 체계를 만들면 매핑 테이블을 영원히 관리해야 합니다.
 대신 외부 API에는 FK를 걸 수 없으므로 마스터 테이블로 적재하고 주기적으로 동기화합니다.
+
+> 처음에는 이 필드를 콘텐츠랩의 `areacode`·`sigungucode`(관광지 자체 지역 분류)로
+> 적어 뒀는데, 실제로 `RegionSyncService`·`PlaceSyncSupport`가 쓰는 건 법정동 코드
+> 계열인 `ldongCode2`·`areaBasedList2`의 `lDongRegnCd`/`lDongSignguCd`다
+> (`docs/place-data-sync.md`) — 결정 자체(콘텐츠랩/법정동 코드를 그대로 PK로 쓴다)는
+> 그대로지만, 어느 코드 체계인지를 바로잡았다.
 
 **영향** — `regions`·`places` 테이블 / MAP·GARDEN·COMM-02
 

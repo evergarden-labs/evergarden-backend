@@ -1359,7 +1359,8 @@ paths:
         실패하는 별도 엔드포인트를 만들 수 없어 여기에 함께 적었습니다.
         다만 "위치 권한을 허용하지 않은" 경우는 앱에서 막히므로 서버까지 오지 않습니다.
 
-        좌표에서 지역을 판정하는 방식은 콘텐츠랩 위치기반 관광정보의 `areacode`를 채택합니다(ADR-004).
+        좌표에서 지역을 판정하는 방식은 콘텐츠랩 위치기반 관광정보의 법정동 코드
+        (`lDongRegnCd`·`lDongSignguCd`)를 채택합니다(ADR-004).
         요청에 `regionCode`를 함께 보내면 서버 판정 결과와 대조해 다르면 거절합니다.
 
         **쿨다운은 인증을 막지 않습니다**(ADR-038).
@@ -4891,7 +4892,7 @@ components:
       name: regionCode
       in: path
       required: true
-      description: 콘텐츠랩 areaCode 또는 sigunguCode(ADR-004)
+      description: 법정동 코드 — lDongRegnCd 또는 lDongRegnCd+lDongSignguCd(ADR-004)
       schema: { type: string }
 
     VisitId:
@@ -5362,7 +5363,7 @@ components:
       properties:
         code:
           type: string
-          description: 콘텐츠랩 areaCode / sigunguCode 원본(ADR-004)
+          description: 법정동 코드 원본 — lDongRegnCd 또는 lDongRegnCd+lDongSignguCd(ADR-004)
         name: { type: string }
         level: { type: string, enum: [SIDO, SIGUNGU] }
 
