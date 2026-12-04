@@ -7,7 +7,9 @@ import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.map.dto.RegionDetail;
 import com.evergarden.evergardenbackend.map.dto.RegionVisitStatus;
 import com.evergarden.evergardenbackend.place.dto.PlaceSummary;
+import com.evergarden.evergardenbackend.place.dto.RegionListItem;
 import com.evergarden.evergardenbackend.place.entity.Region;
+import com.evergarden.evergardenbackend.place.entity.RegionLevel;
 import com.evergarden.evergardenbackend.place.repository.RegionRepository;
 import com.evergarden.evergardenbackend.place.service.PlaceQueryService;
 import java.util.List;
@@ -60,6 +62,16 @@ public class RegionService {
      */
     public Page<PlaceSummary> listRegionPlaces(String regionCode, String contentTypeId, Pageable pageable) {
         return placeQueryService.search(null, regionCode, contentTypeId, pageable);
+    }
+
+    /**
+     * 전체 지역 목록. 285건뿐이라 페이지를 나누지 않는다 — 앱이 일정 생성·장소 검색·
+     * 지역별 피드에서 지역 코드를 고를 때 미리 받아 쓴다.
+     */
+    public List<RegionListItem> listRegions(RegionLevel level, String parentCode) {
+        return regionRepository.search(level, parentCode).stream()
+                .map(RegionListItem::of)
+                .toList();
     }
 
     private Region findRegion(String regionCode) {

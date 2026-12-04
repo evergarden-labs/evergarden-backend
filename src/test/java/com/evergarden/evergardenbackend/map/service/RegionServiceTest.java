@@ -17,6 +17,7 @@ import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.map.dto.RegionDetail;
 import com.evergarden.evergardenbackend.map.dto.RegionVisitStatus;
 import com.evergarden.evergardenbackend.place.dto.PlaceSummary;
+import com.evergarden.evergardenbackend.place.dto.RegionListItem;
 import com.evergarden.evergardenbackend.place.dto.RegionSummary;
 import com.evergarden.evergardenbackend.place.entity.Region;
 import com.evergarden.evergardenbackend.place.entity.RegionLevel;
@@ -49,6 +50,12 @@ class RegionServiceTest {
     private Region region(String code) {
         return Region.builder().code(code).level(RegionLevel.SIDO).name("서울특별시")
                 .centerLat(new BigDecimal("37.5665")).centerLng(new BigDecimal("126.9780"))
+                .syncedAt(LocalDateTime.now()).build();
+    }
+
+    private Region sigungu(String code, Region parent) {
+        return Region.builder().code(code).parent(parent).level(RegionLevel.SIGUNGU).name("종로구")
+                .centerLat(new BigDecimal("37.5735")).centerLng(new BigDecimal("126.9790"))
                 .syncedAt(LocalDateTime.now()).build();
     }
 
@@ -109,5 +116,31 @@ class RegionServiceTest {
 
         assertThat(result).isSameAs(page);
         verify(placeQueryService).search(isNull(), eq("11"), eq("12"), eq(pageable));
+    }
+
+    // ── 지역 목록 ────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("시군구는 상위 시/도 코드를 parentCode로 담고, 시/도는 null이다")
+    void 목록_parentCode() {
+        Region seoul = region("11");
+        Region jongno = sigungu("11110", seoul);
+        given(regionRepository.search(null, null)).willReturn(List.of(seoul, jongno));
+
+        List<RegionListItem> result = service.listRegions(null, null);
+
+        assertThat(result).hasSize(2);
+        assertThat(result.get(0).parentCode()).isNull();
+        assertThat(result.get(1).parentCode()).isEqualTo("11");
+    }
+
+    @Test
+    @DisplayName("level·parentCode를 그대로 리포지토리에 위임한다")
+    void 목록_필터_위임() {
+        given(regionRepository.search(RegionLevel.SIGUNGU, "11")).willReturn(List.of());
+
+        service.listRegions(RegionLevel.SIGUNGU, "11");
+
+        verify(regionRepository).search(RegionLevel.SIGUNGU, "11");
     }
 }
