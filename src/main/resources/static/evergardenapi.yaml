@@ -145,9 +145,9 @@ info:
     | 관리자 | **작성 완료** |
 
 servers:
-  - url: https://api.evergarden.example/api/v1
+  - url: https://evergarden-api.space
     description: 운영
-  - url: http://localhost:8080/api/v1
+  - url: http://localhost:8080
     description: 로컬 개발
 
 security:
