@@ -57,6 +57,32 @@ class ArchiveItemTest {
     }
 
     @Test
+    @DisplayName("update — 빈 문자열·공백만 보내면 캡션이 지워진다(null로 저장)")
+    void update_빈_캡션은_지움() {
+        ArchiveItem item = item();
+        item.update(null, null, "");
+        assertThat(item.getCaption()).isNull();
+
+        ArchiveItem other = item();
+        other.update(null, null, "   ");
+        assertThat(other.getCaption()).isNull();
+    }
+
+    @Test
+    @DisplayName("생성 — 빈 캡션은 null로 저장된다")
+    void 생성_빈_캡션은_null() {
+        ArchiveItem item = ArchiveItem.builder()
+                .archive(mock(Archive.class))
+                .media(mock(Media.class))
+                .sortOrder((short) 1)
+                .layout(ArchiveLayout.of(0, 0, 0.5, 0.5))
+                .caption(" ")
+                .build();
+
+        assertThat(item.getCaption()).isNull();
+    }
+
+    @Test
     @DisplayName("reorder — sortOrder·layout을 한꺼번에 덮어쓴다 (null 무시 없음)")
     void reorder_통째로_덮어씀() {
         ArchiveItem item = item();

@@ -61,7 +61,7 @@ public class ArchiveItem extends BaseTimeEntity {
         this.media = media;
         this.sortOrder = sortOrder;
         this.layout = layout;
-        this.caption = caption;
+        this.caption = normalizeCaption(caption);
     }
 
     /** 항목 하나의 배치·순서·캡션을 바꾼다. 실시간 편집의 변경 단위이기도 하다(ADR-051). */
@@ -73,8 +73,16 @@ public class ArchiveItem extends BaseTimeEntity {
             this.layout = layout;
         }
         if (caption != null) {
-            this.caption = caption;
+            this.caption = normalizeCaption(caption);
         }
+    }
+
+    /**
+     * 빈 캡션(공백만 포함)은 {@code null}로 저장한다.
+     * PATCH에서 {@code null}은 '보내지 않음'이라 캡션을 지울 때는 빈 문자열을 보낸다.
+     */
+    private static String normalizeCaption(String caption) {
+        return (caption == null || caption.isBlank()) ? null : caption;
     }
 
     public void reorder(short sortOrder, ArchiveLayout layout) {
