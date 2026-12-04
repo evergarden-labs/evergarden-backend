@@ -25,6 +25,7 @@ import com.evergarden.evergardenbackend.community.dto.PostSummary;
 import com.evergarden.evergardenbackend.community.dto.PostUpdateRequest;
 import com.evergarden.evergardenbackend.community.entity.Post;
 import com.evergarden.evergardenbackend.community.entity.PostLike;
+import com.evergarden.evergardenbackend.community.entity.PostLikeId;
 import com.evergarden.evergardenbackend.community.entity.PostRegion;
 import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.entity.RegionSource;
@@ -504,7 +505,7 @@ class PostServiceTest {
     void 좋아요취소_안한것() {
         Post post = post(5L);
         given(postRepository.findById(5L)).willReturn(Optional.of(post));
-        given(postLikeRepository.existsById(any())).willReturn(false);
+        given(postLikeRepository.deleteLike(any())).willReturn(0);
 
         assertThatThrownBy(() -> postService.unlike(USER_ID, 5L))
                 .isInstanceOf(BusinessException.class)
@@ -517,13 +518,13 @@ class PostServiceTest {
         Post post = post(5L);
         ReflectionTestUtils.setField(post, "likeCount", 1);
         given(postRepository.findById(5L)).willReturn(Optional.of(post));
-        given(postLikeRepository.existsById(any())).willReturn(true);
+        given(postLikeRepository.deleteLike(any())).willReturn(1);
 
         LikeResult result = postService.unlike(USER_ID, 5L);
 
         assertThat(result.likeCount()).isZero();
         assertThat(result.likedByMe()).isFalse();
-        verify(postLikeRepository).deleteById(any());
+        verify(postLikeRepository).deleteLike(new PostLikeId(5L, USER_ID));
     }
 
     @Test
