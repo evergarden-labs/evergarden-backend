@@ -4,6 +4,7 @@ import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.entity.UserStatus;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     /** 대시보드의 {@code sanctionedUserCount}(ADMIN-03) — 경고 또는 차단 상태. */
     long countByStatusIn(Collection<UserStatus> statuses);
+
+    /** 복구 유예가 끝난 탈퇴 회원 — 익명화 배치 대상(ADR-054). */
+    List<User> findByStatusAndWithdrawnAtLessThanEqual(UserStatus status, LocalDateTime cutoff);
 
     /** 닉네임 부분 일치·상태로 걸러 최신 가입순으로(ADMIN-12). 둘 다 없으면 전체. */
     @Query("""
