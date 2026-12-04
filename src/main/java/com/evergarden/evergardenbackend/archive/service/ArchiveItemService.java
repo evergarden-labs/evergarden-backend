@@ -69,11 +69,12 @@ public class ArchiveItemService {
         request.items().forEach(item -> validateLayout(item.layout()));
 
         short nextOrder = (short) (archiveItemRepository.countByArchive(archive) + 1);
+        int startPage = nextDefaultPage(archive);
         List<ArchiveItem> created = new ArrayList<>();
         List<ArchiveItemsAddRequest.Item> items = request.items();
         for (int i = 0; i < items.size(); i++) {
             ArchiveItemsAddRequest.Item item = items.get(i);
-            ArchiveLayout layout = item.layout() != null ? item.layout() : defaultLayout(i);
+            ArchiveLayout layout = item.layout() != null ? item.layout() : defaultLayout(i, startPage);
             created.add(ArchiveItem.builder()
                     .archive(archive)
                     .media(mediaById.get(item.mediaId()))
@@ -164,12 +165,31 @@ public class ArchiveItemService {
         return toDetail(archive, userId);
     }
 
-    /** 사진 없이 담을 때 서버가 채우는 기본 배치. 세로로 겹치지 않게 늘어놓기만 한다 —
-     *  어차피 앱이 다시 배치하는 것을 전제로 한 값이라 정교할 필요가 없다. */
-    private ArchiveLayout defaultLayout(int index) {
+    /** 한 쪽에 기본 배치로 채우는 장수(ADR-076) — 그 이상은 다음 쪽으로 넘긴다. */
+    private static final int DEFAULT_ITEMS_PER_PAGE = 3;
+
+    /** {@code ArchiveLayout.page}의 최댓값(ADR-076). */
+    private static final int MAX_PAGE = 99;
+
+    /**
+     * 사진 없이 담을 때 서버가 채우는 기본 배치(ADR-076). {@code startPage}부터 한 쪽에
+     * {@value #DEFAULT_ITEMS_PER_PAGE}장씩 채우고 다음 쪽으로 넘긴다 — 세로 위치만 겹치지
+     * 않게 늘어놓을 뿐 정교할 필요는 없다. 어차피 앱이 다시 배치하는 것을 전제로 한 값이다.
+     */
+    private ArchiveLayout defaultLayout(int index, int startPage) {
+        int positionInPage = index % DEFAULT_ITEMS_PER_PAGE;
+        int page = startPage + index / DEFAULT_ITEMS_PER_PAGE;
         double height = 0.3;
-        double y = Math.min(index * (height + 0.05), 1 - height);
-        return new ArchiveLayout(0.1, y, 0.8, height, 0);
+        double y = positionInPage * (height + 0.05);
+        return new ArchiveLayout(0.1, y, 0.8, height, 0, page);
+    }
+
+    /** 새로 담을 사진이 기본 배치로 시작할 쪽 — 이미 꾸민 쪽에 겹치지 않게 지금 마지막 쪽 다음부터(ADR-076). */
+    private int nextDefaultPage(Archive archive) {
+        return archiveItemRepository.findByArchiveOrderBySortOrderAsc(archive).stream()
+                .mapToInt(item -> item.getLayout().page())
+                .max()
+                .orElse(-1) + 1;
     }
 
     private void validateLayout(ArchiveLayout layout) {
@@ -177,13 +197,18 @@ public class ArchiveItemService {
             return;
         }
         if (outOfRange(layout.x()) || outOfRange(layout.y())
-                || outOfRange(layout.width()) || outOfRange(layout.height())) {
+                || outOfRange(layout.width()) || outOfRange(layout.height())
+                || outOfPageRange(layout.page())) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
     }
 
     private boolean outOfRange(double value) {
         return value < 0 || value > 1;
+    }
+
+    private boolean outOfPageRange(int page) {
+        return page < 0 || page > MAX_PAGE;
     }
 
     private void renumberRemaining(Archive archive) {

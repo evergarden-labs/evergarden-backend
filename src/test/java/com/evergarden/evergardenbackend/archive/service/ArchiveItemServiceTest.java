@@ -152,6 +152,70 @@ class ArchiveItemServiceTest {
     }
 
     @Test
+    @DisplayName("page가 음수거나 99를 넘으면 INVALID_REQUEST(ADR-076)")
+    void 범위_벗어난_page() {
+        Media media = readyImage(USER_ID, null);
+        given(mediaRepository.findAllById(List.of(media.getId()))).willReturn(List.of(media));
+        var negativePage = new ArchiveLayout(0, 0, 0.3, 0.3, 0, -1);
+        var request = new ArchiveItemsAddRequest(
+                List.of(new ArchiveItemsAddRequest.Item(media.getId(), negativePage, null)));
+
+        assertThatThrownBy(() -> service.addItems(USER_ID, 10L, request))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+
+        var tooLargePage = new ArchiveLayout(0, 0, 0.3, 0.3, 0, 100);
+        var request2 = new ArchiveItemsAddRequest(
+                List.of(new ArchiveItemsAddRequest.Item(media.getId(), tooLargePage, null)));
+
+        assertThatThrownBy(() -> service.addItems(USER_ID, 10L, request2))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("layout 없이 4장을 담으면 한 쪽에 3장씩 채우고 다음 쪽으로 넘긴다(ADR-076)")
+    void 기본_배치_쪽_넘기기() {
+        Media m1 = readyImage(USER_ID, null);
+        Media m2 = readyImage(USER_ID, null);
+        Media m3 = readyImage(USER_ID, null);
+        Media m4 = readyImage(USER_ID, null);
+        given(mediaRepository.findAllById(List.of(m1.getId(), m2.getId(), m3.getId(), m4.getId())))
+                .willReturn(List.of(m1, m2, m3, m4));
+        given(archiveItemRepository.countByArchive(archive)).willReturn(0L);
+        given(archiveItemRepository.findByArchiveOrderBySortOrderAsc(archive)).willReturn(List.of());
+
+        var request = new ArchiveItemsAddRequest(List.of(
+                new ArchiveItemsAddRequest.Item(m1.getId(), null, null),
+                new ArchiveItemsAddRequest.Item(m2.getId(), null, null),
+                new ArchiveItemsAddRequest.Item(m3.getId(), null, null),
+                new ArchiveItemsAddRequest.Item(m4.getId(), null, null)));
+        var result = service.addItems(USER_ID, 10L, request);
+
+        assertThat(result.get(0).layout().page()).isEqualTo(0);
+        assertThat(result.get(1).layout().page()).isEqualTo(0);
+        assertThat(result.get(2).layout().page()).isEqualTo(0);
+        assertThat(result.get(3).layout().page()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("이미 꾸민 쪽이 있으면 새 사진은 그 다음 쪽부터 시작한다(ADR-076)")
+    void 기본_배치_이어서_다음쪽부터() {
+        Media media = readyImage(USER_ID, null);
+        given(mediaRepository.findAllById(List.of(media.getId()))).willReturn(List.of(media));
+        given(archiveItemRepository.countByArchive(archive)).willReturn(1L);
+        ArchiveItem existing = item(archive, readyImage(USER_ID, null), (short) 1,
+                new ArchiveLayout(0, 0, 0.3, 0.3, 0, 2));
+        given(archiveItemRepository.findByArchiveOrderBySortOrderAsc(archive)).willReturn(List.of(existing));
+
+        var request = new ArchiveItemsAddRequest(
+                List.of(new ArchiveItemsAddRequest.Item(media.getId(), null, null)));
+        var result = service.addItems(USER_ID, 10L, request);
+
+        assertThat(result.get(0).layout().page()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("담긴 사진들의 촬영일 최솟값·최댓값으로 여행 기간을 다시 계산한다(ADR-030)")
     void 기간_재계산() {
         Media early = readyImage(USER_ID, LocalDateTime.of(2026, 1, 1, 10, 0));
@@ -166,10 +230,11 @@ class ArchiveItemServiceTest {
                 new ArchiveItemsAddRequest.Item(late.getId(), null, null),
                 new ArchiveItemsAddRequest.Item(noExif.getId(), null, null)));
         // refreshPeriod가 다시 조회하는 시점엔 방금 추가한 항목들이 반영돼 있어야 한다
+        ArchiveLayout layout = ArchiveLayout.of(0.1, 0, 0.8, 0.3);
         given(archiveItemRepository.findByArchiveOrderBySortOrderAsc(archive)).willAnswer(inv ->
-                List.of(item(archive, early, (short) 1, null),
-                        item(archive, late, (short) 2, null),
-                        item(archive, noExif, (short) 3, null)));
+                List.of(item(archive, early, (short) 1, layout),
+                        item(archive, late, (short) 2, layout),
+                        item(archive, noExif, (short) 3, layout)));
 
         service.addItems(USER_ID, 10L, request);
 

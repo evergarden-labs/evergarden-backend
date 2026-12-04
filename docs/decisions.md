@@ -1463,6 +1463,47 @@ ADR-054가 "30일 후: 닉네임과 프로필 이미지를 지우고 소셜 계�
 
 ---
 
+### ADR-076 · 아카이브는 쪽 단위다. 쪽 번호는 `layout.page`
+
+네 테마(책·앨범·폴라로이드·스크랩북) 모두 꾸미기 디자인이 쪽을 넘기는
+방식이라, `ArchiveLayout`에 `page`(정수, 0부터)를 추가합니다. `x`·`y`·
+`width`·`height`는 그대로 0~1이고, 이제 **그 쪽 안에서의 비율**입니다
+(의미만 좁아지고 범위는 그대로입니다). 사진 항목(`archive_items.layout`)·
+스티커(`archive_decorations.layout`)·`layoutTemplate` 전부 같은 타입을
+쓰므로 다 같이 적용됩니다(iOS 프론트 요청 — 사진이 10장을 넘으면 캔버스
+한 장에 안 들어가고, 스티커는 쪽 정보가 없으면 쪽을 넘겨도 늘 같은 자리에
+보임).
+
+**호환** — 요청에서 `page`를 빼면 0, DB에 이미 저장된 옛 JSONB 행(`page`
+없음)을 읽어도 0입니다. `rotation`이 이미 같은 방식으로 기본값 처리되고
+있어서, record의 `int` 필드 자체가 공짜로 해 주는 일입니다 — 별도의
+null-허용 래퍼나 compact constructor가 필요 없습니다. 응답에는 항상
+`page`가 들어갑니다(0이어도 빼지 않음).
+
+**검증** — `0 ≤ page ≤ 99`, 벗어나면 `400 INVALID_REQUEST`.
+`ArchiveItemService.validateLayout`·`ArchiveDecorationService.validateLayout`
+둘 다 같은 규칙입니다. 빈 쪽(사진·스티커가 하나도 없는 쪽)은 허용합니다 —
+전체 쪽 수는 저장하지 않고, 앱이 가장 큰 `page` + 1로 그립니다. 쪽 수를
+따로 저장하는 기능(`pageCount`)은 필요해지면 그때 다시 결정합니다.
+
+**서버 기본 배치** — `ArchiveItemService.defaultLayout`(layout 없이 담을
+때)은 한 쪽에 3칸씩 채우고 다음 쪽으로 넘깁니다. 새로 담는 사진은 지금
+아카이브의 가장 큰 `page` + 1부터 시작합니다 — 이미 꾸민 쪽에 겹쳐 들어가지
+않게 하기 위해서입니다. 앱이 5단계(사진 올리기)에서 layout 없이 담는
+흐름을 그대로 쓸 수 있습니다.
+
+**영향 없는 곳** — `ArchiveCopyService`는 `ArchiveLayout`을 통째로
+복사하므로 바꿀 것이 없습니다(복제·가져오기에서 `page`도 그대로 따라감).
+`ArchiveLayoutRequest`(`PUT /items/layout`)·실시간 편집 이벤트(ADR-051)도
+`layout`을 그대로 싣기만 하므로 바꿀 것이 없습니다.
+
+**영향** — `archive/entity/ArchiveLayout.java` / `ArchiveItemService`
+(`validateLayout`·`defaultLayout`, 신규 `nextDefaultPage`) /
+`ArchiveDecorationService.validateLayout` / `static/evergardenapi.yaml`
+`ArchiveLayout` / `docs/erd.md` `archive_items`·`archive_decorations`
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.
