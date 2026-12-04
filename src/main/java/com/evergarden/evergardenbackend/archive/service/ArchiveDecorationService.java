@@ -92,14 +92,21 @@ public class ArchiveDecorationService {
                 archiveId, userId, "decoration.removed", Map.of("decorationId", decorationId)));
     }
 
-    /** x/y/width/height는 0~1, rotation은 −180~180(ADR-072) — ArchiveItemService.validateLayout과 같은 방식. */
+    /** {@code ArchiveLayout.page}의 최댓값(ADR-076) — {@code ArchiveItemService}와 같은 값. */
+    private static final int MAX_PAGE = 99;
+
+    /**
+     * x/y/width/height는 0~1, rotation은 −180~180, page는 0~{@value #MAX_PAGE}(ADR-072·076)
+     * — {@code ArchiveItemService.validateLayout}과 같은 방식.
+     */
     private void validateLayout(ArchiveLayout layout) {
         if (layout == null) {
             return;
         }
         if (outOfUnitRange(layout.x()) || outOfUnitRange(layout.y())
                 || outOfUnitRange(layout.width()) || outOfUnitRange(layout.height())
-                || layout.rotation() < -180 || layout.rotation() > 180) {
+                || layout.rotation() < -180 || layout.rotation() > 180
+                || layout.page() < 0 || layout.page() > MAX_PAGE) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
     }

@@ -18,6 +18,7 @@ import com.evergarden.evergardenbackend.media.service.MediaStorageService;
 import com.evergarden.evergardenbackend.support.IntegrationTest;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +49,7 @@ class ArchiveIntegrationTest extends IntegrationTest {
     @Autowired JwtTokenProvider tokenProvider;
     @Autowired UserRepository userRepository;
     @Autowired MediaRepository mediaRepository;
+    @Autowired EntityManager entityManager;
 
     @MockitoBean MediaStorageService storageService;
 
@@ -133,6 +135,105 @@ class ArchiveIntegrationTest extends IntegrationTest {
                         .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray());
+    }
+
+    @Test
+    @DisplayName("layout.page를 지정해 담으면 상세조회에서도 그대로 나온다(ADR-076)")
+    void 담기_page_지정() throws Exception {
+        Long archiveId = createArchive();
+        Media media = readyMedia(LocalDateTime.of(2026, 3, 1, 9, 0));
+
+        mvc.perform(post("/archives/" + archiveId + "/items")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":[{"mediaId":%d,
+                                           "layout":{"x":0.1,"y":0.1,"width":0.3,"height":0.3,"rotation":0,"page":2}}]}
+                                """.formatted(media.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].layout.page").value(2));
+
+        mvc.perform(get("/archives/" + archiveId)
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].layout.page").value(2));
+    }
+
+    @Test
+    @DisplayName("요청에서 page를 빼면 0으로 처리한다(ADR-076)")
+    void 담기_page_생략하면_0() throws Exception {
+        Long archiveId = createArchive();
+        Media media = readyMedia(LocalDateTime.of(2026, 3, 1, 9, 0));
+
+        mvc.perform(post("/archives/" + archiveId + "/items")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":[{"mediaId":%d,
+                                           "layout":{"x":0.1,"y":0.1,"width":0.3,"height":0.3,"rotation":0}}]}
+                                """.formatted(media.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].layout.page").value(0));
+    }
+
+    @Test
+    @DisplayName("page가 1보다 음수거나 99를 넘으면 400 INVALID_REQUEST다(ADR-076)")
+    void 담기_page_범위초과() throws Exception {
+        Long archiveId = createArchive();
+        Media media = readyMedia(LocalDateTime.of(2026, 3, 1, 9, 0));
+
+        mvc.perform(post("/archives/" + archiveId + "/items")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":[{"mediaId":%d,
+                                           "layout":{"x":0.1,"y":0.1,"width":0.3,"height":0.3,"rotation":0,"page":100}}]}
+                                """.formatted(media.getId())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("page가 없는 옛 JSONB 행을 읽어도 0이다 — 마이그레이션 전 데이터와의 호환(ADR-076)")
+    void 옛_데이터_page_없이_읽으면_0() throws Exception {
+        Long archiveId = createArchive();
+        Media media = readyMedia(LocalDateTime.of(2026, 3, 1, 9, 0));
+
+        MvcResult addResult = mvc.perform(post("/archives/" + archiveId + "/items")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"items":[{"mediaId":%d}]}
+                                """.formatted(media.getId())))
+                .andReturn();
+        Long itemId = at(addResult, "/data/0/itemId");
+
+        // page 필드 자체가 없는 JSONB로 직접 덮어써서, 이 컬럼을 추가하기 전에 저장된 행을 흉내낸다
+        entityManager.flush();
+        entityManager.createNativeQuery(
+                        "UPDATE archive_items SET layout = "
+                                + "'{\"x\":0.1,\"y\":0.1,\"width\":0.3,\"height\":0.3,\"rotation\":0}'::jsonb "
+                                + "WHERE id = :id")
+                .setParameter("id", itemId)
+                .executeUpdate();
+        entityManager.clear();
+
+        mvc.perform(get("/archives/" + archiveId)
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].layout.page").value(0));
+    }
+
+    private Long createArchive() throws Exception {
+        MvcResult createResult = mvc.perform(post("/archives")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"쪽 테스트","theme":"POLAROID","designKey":"polaroid_white"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        return at(createResult, "/data/archiveId");
     }
 
     private Media readyMedia(LocalDateTime takenAt) {

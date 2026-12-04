@@ -109,6 +109,22 @@ class ArchiveDecorationServiceTest {
     }
 
     @Test
+    @DisplayName("page가 음수거나 99를 넘으면 INVALID_REQUEST(ADR-076)")
+    void 추가_page_범위초과() {
+        ArchiveLayout negativePage = new ArchiveLayout(0.2, 0.3, 0.1, 0.1, 0, -1);
+        assertThatThrownBy(() -> service.add(
+                USER_ID, 10L, new ArchiveDecorationCreateRequest("st_heart", negativePage)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+
+        ArchiveLayout tooLargePage = new ArchiveLayout(0.2, 0.3, 0.1, 0.1, 0, 100);
+        assertThatThrownBy(() -> service.add(
+                USER_ID, 10L, new ArchiveDecorationCreateRequest("st_heart", tooLargePage)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
     @DisplayName("이미 100개면 더 못 붙인다 — INVALID_REQUEST")
     void 추가_최대개수초과() {
         given(decorationRepository.countByArchive(archive)).willReturn(100L);
