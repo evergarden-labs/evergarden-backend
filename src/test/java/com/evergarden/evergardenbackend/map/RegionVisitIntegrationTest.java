@@ -80,14 +80,14 @@ class RegionVisitIntegrationTest extends IntegrationTest {
                 .centerLat(new BigDecimal("35.1796")).centerLng(new BigDecimal("129.0756"))
                 .syncedAt(LocalDateTime.now()).build());
         jongno = regionRepository.save(Region.builder()
-                .code("110").parent(seoul).level(RegionLevel.SIGUNGU).name("종로구")
+                .code("11110").parent(seoul).level(RegionLevel.SIGUNGU).name("종로구")
                 .centerLat(new BigDecimal("37.5729")).centerLng(new BigDecimal("126.9794"))
                 .syncedAt(LocalDateTime.now()).build());
         // 서울 소속 시군구 두 곳이 아니라, 시/도 자체가 다른 지역이어야 정원 오브젝트가
         // 독립적으로 생긴다(ADR-065) — 오브젝트는 시/도 단위로 매칭되므로, 같은 서울
         // 안의 종로구·중구였다면 같은 오브젝트를 공유하게 된다.
         jung = regionRepository.save(Region.builder()
-                .code("140").parent(busan).level(RegionLevel.SIGUNGU).name("중구")
+                .code("26140").parent(busan).level(RegionLevel.SIGUNGU).name("중구")
                 .centerLat(new BigDecimal("37.5641")).centerLng(new BigDecimal("126.9979"))
                 .syncedAt(LocalDateTime.now()).build());
     }
@@ -97,9 +97,9 @@ class RegionVisitIntegrationTest extends IntegrationTest {
                 .willReturn(List.of(new LocationBasedItem("c1", "12", "경복궁", "11", signguCode)));
     }
 
-    private void givenNearbyAt(BigDecimal lat, BigDecimal lng, String signguCode) {
+    private void givenNearbyAt(BigDecimal lat, BigDecimal lng, String regnCode, String signguCode) {
         given(tourApiClient.fetchNearby(lat, lng, 2_000))
-                .willReturn(List.of(new LocationBasedItem("c2", "12", "명동성당", "11", signguCode)));
+                .willReturn(List.of(new LocationBasedItem("c2", "12", "명동성당", regnCode, signguCode)));
     }
 
     @Test
@@ -147,11 +147,11 @@ class RegionVisitIntegrationTest extends IntegrationTest {
                         .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andReturn();
-        JsonNode jongnoStatus = findRegionStatus(listResult, "110");
+        JsonNode jongnoStatus = findRegionStatus(listResult, "11110");
         assertThat(jongnoStatus.at("/visited").asBoolean()).isTrue();
         assertThat(jongnoStatus.at("/visitCount").asInt()).isEqualTo(2);
 
-        mvc.perform(get("/regions/110").header("Authorization", "Bearer " + accessToken))
+        mvc.perform(get("/regions/11110").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.visited").value(true))
                 .andExpect(jsonPath("$.data.visitCount").value(2))
@@ -166,7 +166,7 @@ class RegionVisitIntegrationTest extends IntegrationTest {
         GardenObject jungTree = gardenObjectRepository.save(GardenObject.builder()
                 .region(busan).name("태종대 소나무").type(GardenObjectType.PLANT).maxStage((short) 3).build());
         givenNearby("110");
-        givenNearbyAt(new BigDecimal("37.5641"), new BigDecimal("126.9979"), "140");
+        givenNearbyAt(new BigDecimal("37.5641"), new BigDecimal("126.9979"), "26", "140");
 
         mvc.perform(post("/region-visits")
                         .header("Authorization", "Bearer " + accessToken)
@@ -221,7 +221,7 @@ class RegionVisitIntegrationTest extends IntegrationTest {
                         .header("Authorization", "Bearer " + accessToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"lat":37.5729,"lng":126.9794,"accuracyMeters":10,"regionCode":"140"}
+                                {"lat":37.5729,"lng":126.9794,"accuracyMeters":10,"regionCode":"26140"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("LOCATION_MISMATCH"));

@@ -73,7 +73,7 @@ class RegionVisitConcurrencyTest extends IntegrationTest {
                 .centerLat(new BigDecimal("37.5665")).centerLng(new BigDecimal("126.9780"))
                 .syncedAt(LocalDateTime.now()).build());
         Region jongno = regionRepository.save(Region.builder()
-                .code("110동시").parent(seoul).level(RegionLevel.SIGUNGU).name("종로구")
+                .code("11동시110동시").parent(seoul).level(RegionLevel.SIGUNGU).name("종로구")
                 .centerLat(new BigDecimal("37.5729")).centerLng(new BigDecimal("126.9794"))
                 .syncedAt(LocalDateTime.now()).build());
         GardenObject tree = gardenObjectRepository.save(GardenObject.builder()
@@ -111,7 +111,7 @@ class RegionVisitConcurrencyTest extends IntegrationTest {
                 .centerLat(new BigDecimal("35.1796")).centerLng(new BigDecimal("129.0756"))
                 .syncedAt(LocalDateTime.now()).build());
         Region haeundae = regionRepository.save(Region.builder()
-                .code("120동시").parent(seoul).level(RegionLevel.SIGUNGU).name("해운대구")
+                .code("12동시120동시").parent(seoul).level(RegionLevel.SIGUNGU).name("해운대구")
                 .centerLat(new BigDecimal("35.1631")).centerLng(new BigDecimal("129.1637"))
                 .syncedAt(LocalDateTime.now()).build());
         GardenObject tree = gardenObjectRepository.save(GardenObject.builder()
