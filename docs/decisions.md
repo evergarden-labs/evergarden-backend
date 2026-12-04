@@ -1426,6 +1426,43 @@ ADR-054가 "30일 후: 닉네임과 프로필 이미지를 지우고 소셜 계�
 
 ---
 
+### ADR-075 · 마스터 데이터 4종(지역·장소·식물·관리자) 시딩은 배포 파이프라인에 올리지 않는다
+
+`regions`(`SyncRegionsRunner`) · `places`(`SyncPlacesRunner`, ADR 직전 항목) ·
+`garden_objects`(`scripts/seed-garden-objects.sql`) · `admins`
+(`GenerateAdminPasswordHash` + 수동 INSERT) 전부 `.github/workflows/deploy.yml`·
+`scripts/deploy.sh` 어디에도 끼지 않습니다. 매 배포(blue/green)마다 Flyway
+스키마 마이그레이션만 자동으로 돕니다 — 이 넷은 **의도적으로** 거기 안
+끼웁니다.
+
+**넷 다 "최초 1회 또는 사람이 드물게" 성격이라, 매 배포에 넣을 이유가
+없습니다:**
+
+- **regions** — 285건, 거의 안 바뀜. 매 배포마다 TourAPI·카카오 로컬을
+  수백 번 호출할 이유가 없습니다.
+- **places** — 약 5만 건, 전국 단위로 수백~수천 번 외부 API를 호출하는
+  무거운 작업입니다. 매 배포마다 돌리면 배포 시간이 늘고 TourAPI 호출
+  한도에 걸릴 위험이 있습니다. 이미 매일 새벽 3시 `PlaceIncrementalSyncScheduler`가
+  "어제 이후 바뀐 것만" 자동으로 반영하므로, 최초 1회 채워두면 그 뒤로는
+  이 스케줄러가 최신 상태를 유지합니다 — 전체 재시딩을 반복할 이유가
+  없습니다.
+- **garden_objects** — 외부 API가 아니라 기획이 지역별로 손으로 고른
+  콘텐츠입니다. 배포 자동화가 아니라 콘텐츠를 추가할 때마다 사람이
+  검토해서 돌리는 작업입니다.
+- **admins** — 관리자 계정 생성입니다. CI/CD가 코드만으로 관리자 계정을
+  자동으로 만들게 두면 안 됩니다(보안).
+
+**그래서 이 넷은 각자의 수동 도구(러너·스크립트·수동 INSERT)로 남깁니다.**
+배포 파이프라인에 끼워 넣고 싶어질 수 있어, 왜 일부러 안 했는지를 여기
+남겨 둡니다 — 나중에 "이거 왜 자동화 안 돼 있지"라는 질문이 나오면 이
+항목을 먼저 봅니다.
+
+**영향** — 운영 규칙(코드 변경 없음) / `.github/workflows/deploy.yml` ·
+`scripts/deploy.sh` · `SyncRegionsRunner` · `SyncPlacesRunner` ·
+`scripts/seed-garden-objects.sql` · `GenerateAdminPasswordHash`
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.
