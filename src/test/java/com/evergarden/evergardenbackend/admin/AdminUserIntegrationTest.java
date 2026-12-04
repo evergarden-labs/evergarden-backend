@@ -62,6 +62,16 @@ class AdminUserIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("keyword 없이 status만으로 검색해도 500이 아니다(ADMIN-12)")
+    void 목록_키워드없이_상태만() throws Exception {
+        String token = adminToken();
+
+        mvc.perform(get("/admin/users?status=ACTIVE").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+    }
+
+    @Test
     @DisplayName("경고 → 차단 → 중복 차단 거절 → 차단 해제 → 다시 해제해도 멱등까지 전체 흐름")
     void 경고_차단_해제_흐름() throws Exception {
         User user = userRepository.save(User.builder().nickname("대상자").build());

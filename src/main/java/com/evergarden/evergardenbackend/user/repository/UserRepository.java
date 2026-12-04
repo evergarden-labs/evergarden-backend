@@ -29,10 +29,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** 복구 유예가 끝난 탈퇴 회원 — 익명화 배치 대상(ADR-054). */
     List<User> findByStatusAndWithdrawnAtLessThanEqual(UserStatus status, LocalDateTime cutoff);
 
-    /** 닉네임 부분 일치·상태로 걸러 최신 가입순으로(ADMIN-12). 둘 다 없으면 전체. */
+    /**
+     * 닉네임 부분 일치·상태로 걸러 최신 가입순으로(ADMIN-12). 둘 다 없으면 전체.
+     *
+     * <p>{@code keyword}가 없으면 {@code CAST}가 꼭 필요하다 — {@code PlaceRepository.search()}에서
+     * 실제로 겪은 것과 같은 이유로, 타입 정보 없이 {@code null}만 바인딩되면 Hibernate가
+     * PostgreSQL에 {@code bytea}로 보내 {@code lower(bytea) 함수가 없다}는 500이 난다.
+     */
     @Query("""
             SELECT u FROM User u
-            WHERE (:keyword IS NULL OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+            WHERE (:keyword IS NULL OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))
               AND (:status IS NULL OR u.status = :status)
             ORDER BY u.createdAt DESC
             """)
