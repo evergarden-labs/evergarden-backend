@@ -51,14 +51,24 @@ public class RegionDeterminationService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.REGION_NOT_DETERMINED));
     }
 
-    /** 시군구 코드가 없는 항목도 있다 — 그럴 땐 시/도까지만이라도 판정한다. */
+    /**
+     * 시군구 코드가 없는 항목도 있다 — 그럴 땐 시/도까지만이라도 판정한다.
+     *
+     * <p>{@code lDongSignguCd}는 그 시/도 안에서만 유일해서(서울 종로구도, 전북 전주시도
+     * "110"), 시/도 코드를 앞에 붙여야 전국에서 유일한 {@code Region.code}가 된다 —
+     * {@code RegionSyncService}가 시군구를 저장하는 방식, {@code PlaceSyncSupport.resolveRegion()}이
+     * 장소를 매칭하는 방식과 같다. 이걸 놓치면 시군구가 특정되는 모든 위치에서
+     * {@code regionRepository.findById()}가 항상 실패한다.
+     */
     private String resolveRegionCode(LocationBasedItem nearest) {
-        if (nearest.lDongSignguCd() != null && !nearest.lDongSignguCd().isBlank()) {
-            return nearest.lDongSignguCd();
+        String regnCd = nearest.lDongRegnCd();
+        if (regnCd == null || regnCd.isBlank()) {
+            return null;
         }
-        if (nearest.lDongRegnCd() != null && !nearest.lDongRegnCd().isBlank()) {
-            return nearest.lDongRegnCd();
+        String signguCd = nearest.lDongSignguCd();
+        if (signguCd != null && !signguCd.isBlank()) {
+            return regnCd + signguCd;
         }
-        return null;
+        return regnCd;
     }
 }

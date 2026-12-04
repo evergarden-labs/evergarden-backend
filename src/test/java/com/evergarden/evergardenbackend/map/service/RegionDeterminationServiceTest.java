@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
@@ -37,17 +39,31 @@ class RegionDeterminationServiceTest {
     }
 
     @Test
-    @DisplayName("가장 가까운 항목(첫 번째)의 시군구 코드로 판정한다")
+    @DisplayName("가장 가까운 항목(첫 번째)의 시/도+시군구 코드로 판정한다")
     void 최근접_항목_시군구코드() {
         LocationBasedItem near = new LocationBasedItem("c1", "12", "가까운 곳", "11", "110");
         LocationBasedItem far = new LocationBasedItem("c2", "12", "먼 곳", "11", "140");
         given(tourApiClient.fetchNearby(LAT, LNG, 2_000)).willReturn(List.of(near, far));
-        Region jongno = region("110");
-        given(regionRepository.findById("110")).willReturn(Optional.of(jongno));
+        Region jongno = region("11110");
+        given(regionRepository.findById("11110")).willReturn(Optional.of(jongno));
 
         Region result = service.determine(LAT, LNG);
 
         assertThat(result).isSameAs(jongno);
+    }
+
+    @Test
+    @DisplayName("시군구 코드는 그 시/도 안에서만 유일해 시/도 코드를 앞에 붙여 찾는다")
+    void 시군구코드_시도코드와_붙여서_조회() {
+        LocationBasedItem near = new LocationBasedItem("c1", "12", "가까운 곳", "11", "110");
+        given(tourApiClient.fetchNearby(LAT, LNG, 2_000)).willReturn(List.of(near));
+        Region jongno = region("11110");
+        given(regionRepository.findById("11110")).willReturn(Optional.of(jongno));
+
+        service.determine(LAT, LNG);
+
+        verify(regionRepository).findById("11110");
+        verify(regionRepository, never()).findById("110");
     }
 
     @Test
@@ -89,7 +105,7 @@ class RegionDeterminationServiceTest {
     void 우리지역에없음() {
         LocationBasedItem near = new LocationBasedItem("c1", "12", "가까운 곳", "11", "999");
         given(tourApiClient.fetchNearby(LAT, LNG, 2_000)).willReturn(List.of(near));
-        given(regionRepository.findById("999")).willReturn(Optional.empty());
+        given(regionRepository.findById("11999")).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.determine(LAT, LNG))
                 .isInstanceOf(BusinessException.class)
