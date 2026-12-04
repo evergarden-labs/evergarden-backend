@@ -126,6 +126,16 @@ public class User extends BaseTimeEntity {
                 && now.isBefore(withdrawnAt.plusDays(graceDays));
     }
 
+    /**
+     * 복구 유예가 끝난 탈퇴 회원을 익명화한다(ADR-054). 닉네임은 NOT NULL·UNIQUE라
+     * 지울 수 없어 아이디를 붙여 유일하면서도 더 이상 실제 닉네임과 겹치지 않는
+     * 값으로 바꾼다 — 그래야 유예 중 점유했던 닉네임을 다른 사람이 다시 쓸 수 있다.
+     */
+    public void anonymize() {
+        this.nickname = "탈퇴회원" + id;
+        this.profileMedia = null;
+    }
+
     /** 유효 신고가 하나 쌓인다. 임계값 판정은 제재 서비스가 한다(ADMIN-10). */
     public int increaseValidReportCount() {
         return ++this.validReportCount;

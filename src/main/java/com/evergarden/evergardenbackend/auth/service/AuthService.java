@@ -152,6 +152,22 @@ public class AuthService {
     }
 
     /**
+     * 복구 유예가 끝난 탈퇴 회원을 익명화한다(ADR-054). 소셜 계정 연결을 끊어야
+     * {@link #loginWithSocial}이 그 소셜 계정을 "처음 보는 계정"으로 다시 받아들인다 —
+     * 끊지 않으면 {@link #checkLoginable}이 영원히 {@code USER_WITHDRAWN}을 던져
+     * 같은 소셜 계정으로는 다시 가입할 길이 없어진다.
+     */
+    public int anonymizeExpiredWithdrawals(LocalDateTime now) {
+        LocalDateTime cutoff = now.minusDays(restoreGraceDays);
+        List<User> expired = userRepository.findByStatusAndWithdrawnAtLessThanEqual(UserStatus.WITHDRAWN, cutoff);
+        for (User user : expired) {
+            socialAccountRepository.deleteByUser_Id(user.getId());
+            user.anonymize();
+        }
+        return expired.size();
+    }
+
+    /**
      * 탈퇴 시 공동 편집을 정리한다(ADR-054). 소유한 아카이브 중 공동 편집이 열려 있으면
      * 종료하고(참여자에게 실시간 알림이 간다 — {@link ArchiveCollaborationService#close}가
      * 이미 발행하는 이벤트), 참여 중이던 아카이브에서는 나간 것으로 처리한다.

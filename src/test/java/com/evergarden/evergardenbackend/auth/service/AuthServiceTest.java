@@ -35,6 +35,7 @@ import com.evergarden.evergardenbackend.report.entity.Sanction;
 import com.evergarden.evergardenbackend.report.entity.SanctionType;
 import com.evergarden.evergardenbackend.report.repository.SanctionRepository;
 import com.evergarden.evergardenbackend.user.entity.User;
+import com.evergarden.evergardenbackend.user.entity.UserStatus;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import com.evergarden.evergardenbackend.user.service.NicknameGenerator;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -246,6 +247,23 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.loginWithSocial("facebook", "token"))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("탈퇴 유예가 지나 소셜 연결이 끊긴 뒤에는 같은 소셜 계정으로 다시 가입할 수 있다(ADR-054)")
+    void 유예만료후_연결끊기면_재가입() {
+        given(googleClient.verify("token")).willReturn("uid");
+        given(socialAccountRepository.findByProviderAndProviderUserId(SocialProvider.GOOGLE, "uid"))
+                .willReturn(Optional.empty());
+        given(nicknameGenerator.generate()).willReturn("여행자5678");
+        given(tokenProvider.issueAccessToken(any(), eq(Role.USER))).willReturn("access");
+        given(tokenProvider.issueRefreshToken(any(), eq(Role.USER)))
+                .willReturn(new IssuedRefreshToken("refresh", "jti-1"));
+
+        AuthResult result = authService.loginWithSocial("google", "token");
+
+        assertThat(result.isNewUser()).isTrue();
+        verify(socialAccountRepository).saveAndFlush(any(SocialAccount.class));
     }
 
     // ── 계정 복구 ────────────────────────────────────────────
@@ -460,5 +478,37 @@ class AuthServiceTest {
 
         verify(archiveCollaborationService).leave(1L, 12L);
         verify(archiveCollaborationService, never()).close(any(), any());
+    }
+
+    // ── 탈퇴 유예 만료 익명화 배치 ────────────────────────────
+
+    @Test
+    @DisplayName("유예가 끝난 탈퇴 회원은 소셜 연결을 끊고 닉네임·프로필을 익명화한다(ADR-054)")
+    void 유예만료_익명화() {
+        User user = existingUser();
+        user.withdraw(LocalDateTime.now().minusDays(40));
+        LocalDateTime now = LocalDateTime.now();
+        given(userRepository.findByStatusAndWithdrawnAtLessThanEqual(eq(UserStatus.WITHDRAWN), any()))
+                .willReturn(List.of(user));
+
+        int count = authService.anonymizeExpiredWithdrawals(now);
+
+        assertThat(count).isEqualTo(1);
+        assertThat(user.getNickname()).isEqualTo("탈퇴회원1");
+        assertThat(user.getProfileMedia()).isNull();
+        verify(socialAccountRepository).deleteByUser_Id(1L);
+        verify(userRepository).findByStatusAndWithdrawnAtLessThanEqual(UserStatus.WITHDRAWN, now.minusDays(RESTORE_GRACE_DAYS));
+    }
+
+    @Test
+    @DisplayName("유예가 끝난 탈퇴 회원이 없으면 아무것도 하지 않는다")
+    void 유예만료_대상없음() {
+        given(userRepository.findByStatusAndWithdrawnAtLessThanEqual(eq(UserStatus.WITHDRAWN), any()))
+                .willReturn(List.of());
+
+        int count = authService.anonymizeExpiredWithdrawals(LocalDateTime.now());
+
+        assertThat(count).isEqualTo(0);
+        verify(socialAccountRepository, never()).deleteByUser_Id(any());
     }
 }

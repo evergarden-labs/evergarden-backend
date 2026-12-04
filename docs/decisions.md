@@ -1391,6 +1391,34 @@ Spring Bean이 아니라 DB/presign에 접근할 수 없어서입니다.
 
 ---
 
+### ADR-074 · 탈퇴 유예 만료 익명화는 로그인 시점이 아니라 매일 도는 배치로 처리한다
+
+ADR-054가 "30일 후: 닉네임과 프로필 이미지를 지우고 소셜 계정 연결을 끊는다"고
+정했지만 실제로 그걸 하는 코드가 없었습니다 — `AuthService.checkLoginable()`은
+`SocialAccount` 행이 언제 생겼든 상관없이 `WITHDRAWN` 상태면 항상
+`USER_WITHDRAWN`을 던져서, 유예가 지나도 같은 소셜 계정으로 재가입할 길이
+영원히 없었습니다(iOS 프론트가 확인 요청으로 지적).
+
+**로그인 시점에 끊지 않고, 매일 도는 배치로 끊습니다** — 로그인 시도가 들어왔을 때
+그 자리에서 유예 만료를 확인해 연결을 끊는 방식도 가능하지만, 그러면 "탈퇴
+회원이 다시 로그인을 시도해야만" 정리가 일어나 끝까지 로그인하지 않는 탈퇴
+회원의 닉네임·소셜 연결이 영원히 남습니다. 유예 중 점유된 닉네임을 다른 사람이
+다시 쓸 수 있게 하려면 로그인 여부와 무관하게 정리돼야 해서, `TimeCapsuleUnlockScheduler`와
+같은 자정 직후 `@Scheduled` 배치(`WithdrawalCleanupScheduler`)로 뗍니다.
+
+**닉네임은 지우는 대신 `탈퇴회원{id}`로 바꿉니다** — `users.nickname`이
+`NOT NULL`·`UNIQUE`(ADR-025·053)라 비울 수 없습니다. `id`를 붙이면 다른
+탈퇴 회원과도 겹치지 않으면서, 더 이상 실제 닉네임 패턴과 겹치지 않아 그 자리에서
+점유가 풀립니다.
+
+**영향** — AUTH-04·AUTH-07 / `User.anonymize()`(신규) /
+`UserRepository.findByStatusAndWithdrawnAtLessThanEqual()`(신규) /
+`SocialAccountRepository.deleteByUser_Id()`(신규) /
+`AuthService.anonymizeExpiredWithdrawals()`(신규) /
+`WithdrawalCleanupScheduler`(신규)
+
+---
+
 ## D. 아직 정하지 못한 것
 
 명세 작성은 진행 가능하며, 해당 오퍼레이션에 `[가정]` 태그로 표시해 두었습니다.
