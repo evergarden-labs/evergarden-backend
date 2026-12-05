@@ -14,6 +14,8 @@ import com.evergarden.evergardenbackend.global.security.Role;
 import com.evergarden.evergardenbackend.media.entity.Media;
 import com.evergarden.evergardenbackend.media.repository.MediaRepository;
 import com.evergarden.evergardenbackend.media.service.MediaStorageService;
+import com.evergarden.evergardenbackend.notification.entity.NotificationType;
+import com.evergarden.evergardenbackend.notification.repository.NotificationRepository;
 import com.evergarden.evergardenbackend.support.IntegrationTest;
 import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsule;
 import com.evergarden.evergardenbackend.timecapsule.repository.TimeCapsuleMediaRepository;
@@ -57,6 +59,7 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
     @Autowired TimeCapsuleRepository timeCapsuleRepository;
     @Autowired TimeCapsuleMediaRepository timeCapsuleMediaRepository;
     @Autowired MediaRepository mediaRepository;
+    @Autowired NotificationRepository notificationRepository;
 
     @MockitoBean MediaStorageService storageService;
 
@@ -218,6 +221,49 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
         mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("TIME_CAPSULE_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("다른 사람에게 보내면 받는 사람 캡슐이 되고, 받았어요 알림이 실제 DB(종류 CHECK)를 통과해 저장된다")
+    void 다른사람에게_보내기() throws Exception {
+        User friend = userRepository.save(User.builder().nickname("바다정원사").build());
+
+        MvcResult createResult = mvc.perform(post("/time-capsules")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"너에게","content":"내용","unlockType":"DATE","unlockDate":"2099-01-01",
+                                 "recipientUserId":%d}
+                                """.formatted(friend.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.sender.nickname").value("테스터"))
+                .andExpect(jsonPath("$.data.recipient.nickname").value("바다정원사"))
+                .andExpect(jsonPath("$.data.content").doesNotExist())
+                .andReturn();
+        Long capsuleId = capsuleId(createResult);
+
+        TimeCapsule saved = timeCapsuleRepository.findById(capsuleId).orElseThrow();
+        assertThat(saved.getOwner().getId()).isEqualTo(friend.getId());
+        assertThat(saved.getSender().getId()).isEqualTo(user.getId());
+        assertThat(notificationRepository.findAll())
+                .anySatisfy(n -> {
+                    assertThat(n.getReceiver().getId()).isEqualTo(friend.getId());
+                    assertThat(n.getType()).isEqualTo(NotificationType.CAPSULE_RECEIVED);
+                });
+    }
+
+    @Test
+    @DisplayName("없는 회원에게 보내면 404 USER_NOT_FOUND")
+    void 없는회원에게_보내기() throws Exception {
+        mvc.perform(post("/time-capsules")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"너에게","content":"내용","unlockType":"DATE","unlockDate":"2099-01-01",
+                                 "recipientUserId":987654321}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
     }
 
     private Long capsuleId(MvcResult result) throws Exception {

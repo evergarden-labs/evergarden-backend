@@ -61,8 +61,10 @@ public class TimeCapsuleService {
      */
     public TimeCapsuleDetail create(Long userId, TimeCapsuleCreateRequest request) {
         List<Media> media = resolveMedia(userId, request.mediaIds());
+        User sender = userRepository.getReferenceById(userId);
+        User recipient = resolveRecipient(userId, request.recipientUserId());
 
-        TimeCapsule capsule = buildCapsule(userId, request);
+        TimeCapsule capsule = buildCapsule(sender, recipient, request);
         timeCapsuleRepository.save(capsule);
 
         List<TimeCapsuleMedia> items = new ArrayList<>();
@@ -71,7 +73,31 @@ public class TimeCapsuleService {
         }
         timeCapsuleMediaRepository.saveAll(items);
 
+        if (!capsule.isToSelf()) {
+            notifyReceived(capsule);
+        }
         return timeCapsuleMapper.toDetail(capsule, null, List.of());
+    }
+
+    /**
+     * 받는 사람을 정한다. 비우거나 내 id면 나 자신. 다른 사람이면 지금 활성 회원이어야 한다 —
+     * 앱이 검색({@code GET /users/search})에서 골랐더라도 그 사이 탈퇴·차단됐을 수 있어
+     * 여기서 다시 확인한다. 없는 사람과 활성이 아닌 사람은 똑같이 {@code USER_NOT_FOUND}.
+     */
+    private User resolveRecipient(Long userId, Long recipientUserId) {
+        if (recipientUserId == null || recipientUserId.equals(userId)) {
+            return userRepository.getReferenceById(userId);
+        }
+        return userRepository.findById(recipientUserId)
+                .filter(User::isActive)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private void notifyReceived(TimeCapsule capsule) {
+        notificationService.notify(capsule.getOwner(), NotificationType.CAPSULE_RECEIVED,
+                "타임캡슐이 도착했어요",
+                capsule.getSender().getNickname() + "님이 보낸 \"" + capsule.getTitle() + "\" 캡슐이 도착했어요.",
+                NotificationTargetType.TIME_CAPSULE, capsule.getId());
     }
 
     /**
@@ -275,8 +301,7 @@ public class TimeCapsuleService {
      * 같이 오면(둘 다 보냄) DB CHECK는 안 걸려도(팩토리가 필요한 필드만 복사해서) 스펙이
      * 명시한 {@code INVALID_UNLOCK_CONDITION}이라, 여기서 먼저 걸러야 한다.
      */
-    private TimeCapsule buildCapsule(Long userId, TimeCapsuleCreateRequest request) {
-        User owner = userRepository.getReferenceById(userId);
+    private TimeCapsule buildCapsule(User sender, User owner, TimeCapsuleCreateRequest request) {
         boolean hasLocationFields = request.unlockLat() != null || request.unlockLng() != null
                 || request.unlockRadiusMeters() != null;
         return switch (request.unlockType()) {
@@ -287,14 +312,14 @@ public class TimeCapsuleService {
                 if (!request.unlockDate().isAfter(LocalDate.now())) {
                     throw new BusinessException(ErrorCode.INVALID_REQUEST);
                 }
-                yield TimeCapsule.sealUntilDate(owner, owner, request.title(), request.content(), request.unlockDate());
+                yield TimeCapsule.sealUntilDate(sender, owner, request.title(), request.content(), request.unlockDate());
             }
             case LOCATION -> {
                 if (request.unlockLat() == null || request.unlockLng() == null
                         || request.unlockRadiusMeters() == null || request.unlockDate() != null) {
                     throw new BusinessException(ErrorCode.INVALID_UNLOCK_CONDITION);
                 }
-                yield TimeCapsule.sealAtPlace(owner, owner, request.title(), request.content(),
+                yield TimeCapsule.sealAtPlace(sender, owner, request.title(), request.content(),
                         BigDecimal.valueOf(request.unlockLat()), BigDecimal.valueOf(request.unlockLng()),
                         request.unlockRadiusMeters(), request.placeName());
             }

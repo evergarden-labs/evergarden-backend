@@ -54,8 +54,8 @@ class TimeCapsuleServiceTest {
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final TimeCapsuleAccessGuard accessGuard = mock(TimeCapsuleAccessGuard.class);
-    private final TimeCapsuleMapper timeCapsuleMapper = new TimeCapsuleMapper();
     private final MediaMapper mediaMapper = mock(MediaMapper.class);
+    private final TimeCapsuleMapper timeCapsuleMapper = new TimeCapsuleMapper(mediaMapper);
     private final NotificationService notificationService = mock(NotificationService.class);
 
     private final TimeCapsuleService timeCapsuleService = new TimeCapsuleService(
@@ -86,12 +86,12 @@ class TimeCapsuleServiceTest {
 
     private TimeCapsuleCreateRequest dateRequest(LocalDate unlockDate, List<Long> mediaIds) {
         return new TimeCapsuleCreateRequest("제주 여행 기억", "그날의 기억", UnlockType.DATE,
-                unlockDate, null, null, null, null, mediaIds);
+                unlockDate, null, null, null, null, mediaIds, null);
     }
 
     private TimeCapsuleCreateRequest locationRequest(Double lat, Double lng, Integer radius) {
         return new TimeCapsuleCreateRequest("제주 여행 기억", "그날의 기억", UnlockType.LOCATION,
-                null, lat, lng, radius, "한라산", null);
+                null, lat, lng, radius, "한라산", null, null);
     }
 
     // ── 해제 조건 검증 ───────────────────────────────────────
@@ -142,7 +142,7 @@ class TimeCapsuleServiceTest {
     void DATE인데_위치필드도_같이보냄() {
         TimeCapsuleCreateRequest request = new TimeCapsuleCreateRequest(
                 "제주 여행 기억", "그날의 기억", UnlockType.DATE,
-                LocalDate.now().plusDays(30), 37.5, 126.9, 100, null, null);
+                LocalDate.now().plusDays(30), 37.5, 126.9, 100, null, null, null);
 
         assertThatThrownBy(() -> timeCapsuleService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -155,7 +155,7 @@ class TimeCapsuleServiceTest {
     void LOCATION인데_날짜필드도_같이보냄() {
         TimeCapsuleCreateRequest request = new TimeCapsuleCreateRequest(
                 "제주 여행 기억", "그날의 기억", UnlockType.LOCATION,
-                LocalDate.now().plusDays(30), 37.5, 126.9, 100, "한라산", null);
+                LocalDate.now().plusDays(30), 37.5, 126.9, 100, "한라산", null, null);
 
         assertThatThrownBy(() -> timeCapsuleService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -683,5 +683,80 @@ class TimeCapsuleServiceTest {
         timeCapsuleService.delete(USER_ID, 5L);
 
         verify(timeCapsuleRepository).delete(capsule);
+    }
+
+    // ── 받는 사람 (docs/capsule-recipient-review.md) ─────────
+
+    private TimeCapsuleCreateRequest sendTo(Long recipientUserId) {
+        return new TimeCapsuleCreateRequest("제주 여행 기억", "그날의 기억", UnlockType.DATE,
+                LocalDate.now().plusDays(30), null, null, null, null, null, recipientUserId);
+    }
+
+    private User friend(Long id, String nickname) {
+        User user = User.builder().nickname(nickname).build();
+        ReflectionTestUtils.setField(user, "id", id);
+        return user;
+    }
+
+    @Test
+    @DisplayName("다른 사람에게 보내면 그 사람이 받는 사람이 되고, 받았어요 알림이 간다")
+    void 다른사람에게_보내기() {
+        User recipient = friend(2L, "바다정원사");
+        given(userRepository.findById(2L)).willReturn(java.util.Optional.of(recipient));
+
+        TimeCapsuleDetail result = timeCapsuleService.create(USER_ID, sendTo(2L));
+
+        ArgumentCaptor<TimeCapsule> saved = ArgumentCaptor.forClass(TimeCapsule.class);
+        verify(timeCapsuleRepository).save(saved.capture());
+        assertThat(saved.getValue().getOwner()).isSameAs(recipient);
+        assertThat(saved.getValue().getSender()).isSameAs(author);
+        assertThat(result.sender().userId()).isEqualTo(USER_ID);
+        assertThat(result.recipient().nickname()).isEqualTo("바다정원사");
+        assertThat(result.content()).isNull();
+        verify(notificationService).notify(eq(recipient), eq(NotificationType.CAPSULE_RECEIVED), any(), any(),
+                eq(NotificationTargetType.TIME_CAPSULE), any());
+    }
+
+    @Test
+    @DisplayName("받는 사람을 비우거나 나로 지정하면 나에게 쓰는 캡슐 — 보낸 사람·받는 사람 없이, 알림도 없다")
+    void 나에게_쓰기() {
+        TimeCapsuleDetail empty = timeCapsuleService.create(USER_ID, sendTo(null));
+        TimeCapsuleDetail me = timeCapsuleService.create(USER_ID, sendTo(USER_ID));
+
+        assertThat(empty.sender()).isNull();
+        assertThat(empty.recipient()).isNull();
+        assertThat(me.sender()).isNull();
+        assertThat(me.recipient()).isNull();
+        verify(userRepository, never()).findById(any());
+        org.mockito.Mockito.verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    @DisplayName("없는 회원에게 보내면 USER_NOT_FOUND이고 저장하지 않는다")
+    void 없는회원에게_보내기() {
+        given(userRepository.findById(9L)).willReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> timeCapsuleService.create(USER_ID, sendTo(9L)))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
+        verify(timeCapsuleRepository, never()).save(any());
+        org.mockito.Mockito.verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    @DisplayName("차단·탈퇴한 회원에게 보내면 USER_NOT_FOUND — 검색 뒤 그 사이 바뀌었을 수 있다")
+    void 활성아닌회원에게_보내기() {
+        User blocked = friend(3L, "차단됨");
+        blocked.block();
+        User withdrawn = friend(4L, "탈퇴함");
+        withdrawn.withdraw(LocalDateTime.now());
+        given(userRepository.findById(3L)).willReturn(java.util.Optional.of(blocked));
+        given(userRepository.findById(4L)).willReturn(java.util.Optional.of(withdrawn));
+
+        assertThatThrownBy(() -> timeCapsuleService.create(USER_ID, sendTo(3L)))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
+        assertThatThrownBy(() -> timeCapsuleService.create(USER_ID, sendTo(4L)))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
+        verify(timeCapsuleRepository, never()).save(any());
     }
 }

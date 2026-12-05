@@ -73,7 +73,7 @@
 | `GET /time-capsules/{id}` | 받는 사람: 지금 그대로. 보낸 사람: 봉인 · 열 수 있음이면 요약만(내용 · 사진 없이), `OPENED`면 내용 · 사진까지 |
 | `POST /time-capsules/{id}/open` | 받는 사람만(지금 그대로). 남이 보낸 캡슐이면 열 때 보낸 사람에게 `CAPSULE_OPENED` 알림(보낸 사람이 이미 지웠으면 보내지 않는다) |
 | `DELETE /time-capsules/{id}` | 나에게 쓴 캡슐: 지금처럼 실제로 지운다. 받는 사람: `recipient_deleted_at` 채움. 보낸 사람: `sender_deleted_at` 채움. 채운 뒤 두 값이 모두 있으면 실제로 지운다 |
-| 상세 · 목록 응답 | `sender`(받는 사람이 볼 때, 나에게 쓴 것이면 `null`. 앱이 답장할 때 받는 사람으로 쓴다), `recipient`(보낸 사람이 볼 때) — `{ userId, nickname, profileImageUrl }`. 탈퇴했으면 게시물 작성자처럼 "탈퇴한 사용자" |
+| 상세 · 목록 응답 | 남에게 보낸 캡슐이면 `sender`(보낸 사람) · `recipient`(받는 사람)를 **둘 다** 담는다 — 보는 쪽이 누구든 상대는 이미 아는 사람이라 가릴 게 없다. 나에게 쓴 캡슐이면 둘 다 `null`. 모양은 게시물 작성자와 같은 `Author { userId, nickname, profileImageUrl }`. 앱은 답장할 때 `sender.userId`를 받는 사람으로 쓴다. 탈퇴한 사람은 게시물 작성자와 같은 방식으로 보인다(유예 30일 뒤 `탈퇴회원{id}`) |
 
 기존 요청 · 응답 필드는 그대로고 필드 · 엔드포인트만 더해지는 형태라 기존 클라이언트와 호환된다.
 

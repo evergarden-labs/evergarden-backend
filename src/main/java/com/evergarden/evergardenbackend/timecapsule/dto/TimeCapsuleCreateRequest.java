@@ -25,5 +25,7 @@ public record TimeCapsuleCreateRequest(
         Double unlockLng,
         @Min(50) Integer unlockRadiusMeters,
         @Size(max = 60) String placeName,
-        List<Long> mediaIds) {
+        List<Long> mediaIds,
+        /** 받는 사람. 비우거나 내 id면 나에게 쓰는 캡슐 (docs/capsule-recipient-review.md) */
+        Long recipientUserId) {
 }

@@ -1,5 +1,6 @@
 package com.evergarden.evergardenbackend.timecapsule.dto;
 
+import com.evergarden.evergardenbackend.community.dto.Author;
 import com.evergarden.evergardenbackend.media.dto.MediaResponse;
 import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus;
 import com.evergarden.evergardenbackend.timecapsule.entity.UnlockType;
@@ -28,5 +29,9 @@ public record TimeCapsuleDetail(
         String placeName,
         UnlockCondition unlockCondition,
         String content,
-        List<MediaResponse> media) {
+        List<MediaResponse> media,
+        /** 보낸 사람. 나에게 쓴 캡슐이면 null */
+        Author sender,
+        /** 받는 사람. 나에게 쓴 캡슐이면 null */
+        Author recipient) {
 }
