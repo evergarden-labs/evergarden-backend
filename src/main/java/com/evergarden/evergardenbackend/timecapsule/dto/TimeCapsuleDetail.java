@@ -3,6 +3,7 @@ package com.evergarden.evergardenbackend.timecapsule.dto;
 import com.evergarden.evergardenbackend.media.dto.MediaResponse;
 import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus;
 import com.evergarden.evergardenbackend.timecapsule.entity.UnlockType;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,6 +23,9 @@ public record TimeCapsuleDetail(
         String thumbnailUrl,
         LocalDateTime createdAt,
         LocalDateTime openedAt,
+        /** 명세가 {@code TimeCapsuleSummary}를 allOf로 잇기 때문에 목록과 같은 필드를 둔다. {@code unlockCondition}과 같은 값 */
+        LocalDate unlockDate,
+        String placeName,
         UnlockCondition unlockCondition,
         String content,
         List<MediaResponse> media) {

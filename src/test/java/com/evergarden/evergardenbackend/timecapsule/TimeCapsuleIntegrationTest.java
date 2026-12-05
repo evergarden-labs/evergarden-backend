@@ -70,6 +70,37 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    @DisplayName("열어본 기록은 실제 DB에서 첫 페이지(커서 없음)와 다음 페이지(커서 있음) 모두 열린 순으로 온다")
+    void 열어본기록_페이지() throws Exception {
+        mvc.perform(get("/time-capsules/opened").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        Long older = openedCapsule("먼저 연 것", LocalDateTime.now().minusDays(2));
+        Long newer = openedCapsule("나중에 연 것", LocalDateTime.now().minusDays(1));
+
+        MvcResult first = mvc.perform(get("/time-capsules/opened?size=1").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].capsuleId").value(newer))
+                .andExpect(jsonPath("$.meta.hasNext").value(true))
+                .andReturn();
+        String cursor = jsonMapper.readTree(first.getResponse().getContentAsString()).path("meta").path("nextCursor").asString();
+
+        mvc.perform(get("/time-capsules/opened?size=1&cursor=" + cursor).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].capsuleId").value(older))
+                .andExpect(jsonPath("$.meta.hasNext").value(false));
+    }
+
+    private Long openedCapsule(String title, LocalDateTime openedAt) {
+        TimeCapsule capsule = TimeCapsule.sealUntilDate(user, title, "내용", java.time.LocalDate.now().plusDays(1));
+        org.springframework.test.util.ReflectionTestUtils.setField(capsule, "status",
+                com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.OPENED);
+        org.springframework.test.util.ReflectionTestUtils.setField(capsule, "openedAt", openedAt);
+        return timeCapsuleRepository.saveAndFlush(capsule).getId();
+    }
+
+    @Test
     @DisplayName("봉인→목록 조회(내용 안 샘)→위치 조건 충족→열기→다시 조회(내용 나옴)까지 전체 흐름이 돈다")
     void 위치조건_캡슐_전체흐름() throws Exception {
         MvcResult createResult = mvc.perform(post("/time-capsules")

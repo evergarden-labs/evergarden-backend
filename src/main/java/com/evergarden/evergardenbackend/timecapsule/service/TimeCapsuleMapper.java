@@ -21,7 +21,8 @@ public class TimeCapsuleMapper {
     public TimeCapsuleSummary toSummary(TimeCapsule capsule, String thumbnailUrl) {
         return new TimeCapsuleSummary(
                 capsule.getId(), capsule.getTitle(), capsule.getStatus(), capsule.getUnlockType(),
-                capsule.isOpened() ? thumbnailUrl : null, capsule.getCreatedAt(), capsule.getOpenedAt());
+                capsule.isOpened() ? thumbnailUrl : null, capsule.getCreatedAt(), capsule.getOpenedAt(),
+                capsule.getUnlockDate(), capsule.getPlaceName());
     }
 
     /**
@@ -33,6 +34,7 @@ public class TimeCapsuleMapper {
         return new TimeCapsuleDetail(
                 capsule.getId(), capsule.getTitle(), capsule.getStatus(), capsule.getUnlockType(),
                 opened ? thumbnailUrl : null, capsule.getCreatedAt(), capsule.getOpenedAt(),
+                capsule.getUnlockDate(), capsule.getPlaceName(),
                 unlockCondition(capsule),
                 opened ? capsule.getContent() : null,
                 opened ? media : List.of());

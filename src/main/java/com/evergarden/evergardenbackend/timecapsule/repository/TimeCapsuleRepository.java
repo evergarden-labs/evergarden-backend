@@ -37,7 +37,21 @@ public interface TimeCapsuleRepository extends JpaRepository<TimeCapsule, Long> 
     List<TimeCapsule> findAllByOwner(@Param("userId") Long userId, @Param("cursorId") Long cursorId, Pageable pageable);
 
     /**
-     * 열어본 것만 최근에 연 순서로(TC-06). {@code openedAt}만으로 커서를 만들면 두 캡슐이
+     * 열어본 것만 최근에 연 순서로(TC-06) — 첫 페이지.
+     * 다음 페이지는 {@link #findOpenedByOwnerAfter}. 한 쿼리에 {@code :cursorOpenedAt IS NULL}로
+     * 합쳐 두면 첫 페이지에서 null 시각을 PostgreSQL이 타입을 못 정해
+     * ("could not determine data type of parameter") 실패해서 둘로 나눴다.
+     */
+    @Query("""
+            SELECT c FROM TimeCapsule c
+            WHERE c.owner.id = :userId
+              AND c.status = com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.OPENED
+            ORDER BY c.openedAt DESC, c.id DESC
+            """)
+    List<TimeCapsule> findOpenedByOwner(@Param("userId") Long userId, Pageable pageable);
+
+    /**
+     * 열어본 것 — 커서 다음 페이지. {@code openedAt}만으로 커서를 만들면 두 캡슐이
      * 같은 순간(같은 요청 안 등)에 열려도 정렬이 흔들릴 수 있어 {@code id}를 동률 기준으로
      * 같이 둔다 — 인기 피드 커서와 같은 이유의 키셋 페이지네이션이다.
      */
@@ -45,12 +59,11 @@ public interface TimeCapsuleRepository extends JpaRepository<TimeCapsule, Long> 
             SELECT c FROM TimeCapsule c
             WHERE c.owner.id = :userId
               AND c.status = com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.OPENED
-              AND (:cursorOpenedAt IS NULL
-                    OR c.openedAt < :cursorOpenedAt
+              AND (c.openedAt < :cursorOpenedAt
                     OR (c.openedAt = :cursorOpenedAt AND c.id < :cursorId))
             ORDER BY c.openedAt DESC, c.id DESC
             """)
-    List<TimeCapsule> findOpenedByOwner(@Param("userId") Long userId,
-                                        @Param("cursorOpenedAt") LocalDateTime cursorOpenedAt,
-                                        @Param("cursorId") Long cursorId, Pageable pageable);
+    List<TimeCapsule> findOpenedByOwnerAfter(@Param("userId") Long userId,
+                                             @Param("cursorOpenedAt") LocalDateTime cursorOpenedAt,
+                                             @Param("cursorId") Long cursorId, Pageable pageable);
 }

@@ -127,10 +127,10 @@ public class TimeCapsuleService {
     @Transactional(readOnly = true)
     public CursorPage<TimeCapsuleSummary> listOpened(Long userId, String cursor, int size) {
         OpenedCursor decoded = decodeOpenedCursor(cursor);
-        LocalDateTime cursorOpenedAt = decoded == null ? null : decoded.openedAt();
-        Long cursorId = decoded == null ? null : decoded.id();
-        List<TimeCapsule> fetched = timeCapsuleRepository.findOpenedByOwner(
-                userId, cursorOpenedAt, cursorId, PageRequest.of(0, size + 1));
+        PageRequest pageRequest = PageRequest.of(0, size + 1);
+        List<TimeCapsule> fetched = decoded == null
+                ? timeCapsuleRepository.findOpenedByOwner(userId, pageRequest)
+                : timeCapsuleRepository.findOpenedByOwnerAfter(userId, decoded.openedAt(), decoded.id(), pageRequest);
 
         boolean hasNext = fetched.size() > size;
         List<TimeCapsule> page = hasNext ? fetched.subList(0, size) : fetched;

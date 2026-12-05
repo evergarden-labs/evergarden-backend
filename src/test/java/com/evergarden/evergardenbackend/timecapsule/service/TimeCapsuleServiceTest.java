@@ -350,6 +350,25 @@ class TimeCapsuleServiceTest {
     }
 
     @Test
+    @DisplayName("목록 항목은 열리는 조건의 날짜·장소 이름을 담는다 — 날짜 캡슐은 장소가, 장소 캡슐은 날짜가 null")
+    void 목록_열리는조건() {
+        LocalDate unlockDate = LocalDate.now().plusDays(10);
+        TimeCapsule byDate = capsule(2L);
+        TimeCapsule byPlace = TimeCapsule.sealAtPlace(author, "바다", "내용",
+                new java.math.BigDecimal("35.1587"), new java.math.BigDecimal("129.1604"), 300, "해운대해수욕장");
+        ReflectionTestUtils.setField(byPlace, "id", 1L);
+        given(timeCapsuleRepository.findAllByOwner(org.mockito.ArgumentMatchers.eq(USER_ID),
+                org.mockito.ArgumentMatchers.isNull(), any())).willReturn(List.of(byDate, byPlace));
+
+        CursorPage<TimeCapsuleSummary> page = timeCapsuleService.list(USER_ID, null, 20);
+
+        assertThat(page.items().get(0).unlockDate()).isEqualTo(unlockDate);
+        assertThat(page.items().get(0).placeName()).isNull();
+        assertThat(page.items().get(1).unlockDate()).isNull();
+        assertThat(page.items().get(1).placeName()).isEqualTo("해운대해수욕장");
+    }
+
+    @Test
     @DisplayName("봉인 상태 항목은 목록에서도 thumbnailUrl이 null이다 — 미디어를 조회하지 않는다")
     void 목록_봉인상태_썸네일없음() {
         TimeCapsule sealed = capsule(1L);
@@ -386,8 +405,7 @@ class TimeCapsuleServiceTest {
     @Test
     @DisplayName("열어본 목록이 비어 있으면 hasNext=false, nextCursor=null")
     void 열어본목록_없음() {
-        given(timeCapsuleRepository.findOpenedByOwner(org.mockito.ArgumentMatchers.eq(USER_ID),
-                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(), any()))
+        given(timeCapsuleRepository.findOpenedByOwner(org.mockito.ArgumentMatchers.eq(USER_ID), any()))
                 .willReturn(List.of());
 
         CursorPage<TimeCapsuleSummary> page = timeCapsuleService.listOpened(USER_ID, null, 20);
@@ -404,7 +422,6 @@ class TimeCapsuleServiceTest {
         TimeCapsule opened2 = capsule(1L);
         opened2.open(LocalDateTime.of(2026, 1, 1, 10, 0));
         given(timeCapsuleRepository.findOpenedByOwner(org.mockito.ArgumentMatchers.eq(USER_ID),
-                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.eq(PageRequest.of(0, 2))))
                 .willReturn(List.of(opened1, opened2));
 
@@ -414,7 +431,7 @@ class TimeCapsuleServiceTest {
 
         ArgumentCaptor<LocalDateTime> openedAtCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         ArgumentCaptor<Long> idCaptor = ArgumentCaptor.forClass(Long.class);
-        given(timeCapsuleRepository.findOpenedByOwner(org.mockito.ArgumentMatchers.eq(USER_ID),
+        given(timeCapsuleRepository.findOpenedByOwnerAfter(org.mockito.ArgumentMatchers.eq(USER_ID),
                 openedAtCaptor.capture(), idCaptor.capture(), any())).willReturn(List.of(opened2));
 
         timeCapsuleService.listOpened(USER_ID, nextCursor, 1);
