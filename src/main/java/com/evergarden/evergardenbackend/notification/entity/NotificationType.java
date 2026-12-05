@@ -14,6 +14,12 @@ public enum NotificationType {
     /** 타임캡슐 해제(TC-04) */
     CAPSULE_UNLOCK,
 
+    /** 다른 사람이 보낸 타임캡슐을 받았다 (docs/capsule-recipient-review.md) */
+    CAPSULE_RECEIVED,
+
+    /** 내가 보낸 타임캡슐을 받는 사람이 열었다 (docs/capsule-recipient-review.md) */
+    CAPSULE_OPENED,
+
     /** 경고(NOTI-05). 운영 통지라 수신을 끌 수 없다(ADR-047) */
     WARNING;
 

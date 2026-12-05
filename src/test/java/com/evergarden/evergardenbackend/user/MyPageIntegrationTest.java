@@ -112,7 +112,7 @@ class MyPageIntegrationTest extends IntegrationTest {
 
         // 타임캡슐 — 봉인 1개
         timeCapsuleRepository.save(TimeCapsule.sealUntilDate(
-                user, "내년의 나에게", "내용", LocalDate.now().plusYears(1)));
+                user, user, "내년의 나에게", "내용", LocalDate.now().plusYears(1)));
 
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())

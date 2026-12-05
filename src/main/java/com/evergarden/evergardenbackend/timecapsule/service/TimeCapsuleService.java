@@ -61,8 +61,10 @@ public class TimeCapsuleService {
      */
     public TimeCapsuleDetail create(Long userId, TimeCapsuleCreateRequest request) {
         List<Media> media = resolveMedia(userId, request.mediaIds());
+        User sender = userRepository.getReferenceById(userId);
+        User recipient = resolveRecipient(userId, request.recipientUserId());
 
-        TimeCapsule capsule = buildCapsule(userId, request);
+        TimeCapsule capsule = buildCapsule(sender, recipient, request);
         timeCapsuleRepository.save(capsule);
 
         List<TimeCapsuleMedia> items = new ArrayList<>();
@@ -71,17 +73,42 @@ public class TimeCapsuleService {
         }
         timeCapsuleMediaRepository.saveAll(items);
 
+        if (!capsule.isToSelf()) {
+            notifyReceived(capsule);
+        }
         return timeCapsuleMapper.toDetail(capsule, null, List.of());
     }
 
     /**
-     * 해제 조건 확인·내용 다시 보기(TC-03·06). 소유자만 볼 수 있다 — 게시물과 달리
-     * 타임캡슐은 남에게 공개되는 자원이 아니다.
+     * 받는 사람을 정한다. 비우거나 내 id면 나 자신. 다른 사람이면 지금 활성 회원이어야 한다 —
+     * 앱이 검색({@code GET /users/search})에서 골랐더라도 그 사이 탈퇴·차단됐을 수 있어
+     * 여기서 다시 확인한다. 없는 사람과 활성이 아닌 사람은 똑같이 {@code USER_NOT_FOUND}.
+     */
+    private User resolveRecipient(Long userId, Long recipientUserId) {
+        if (recipientUserId == null || recipientUserId.equals(userId)) {
+            return userRepository.getReferenceById(userId);
+        }
+        return userRepository.findById(recipientUserId)
+                .filter(User::isActive)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private void notifyReceived(TimeCapsule capsule) {
+        notificationService.notify(capsule.getOwner(), NotificationType.CAPSULE_RECEIVED,
+                "타임캡슐이 도착했어요",
+                capsule.getSender().getNickname() + "님이 보낸 \"" + capsule.getTitle() + "\" 캡슐이 도착했어요.",
+                NotificationTargetType.TIME_CAPSULE, capsule.getId());
+    }
+
+    /**
+     * 해제 조건 확인·내용 다시 보기(TC-03·06). 받는 사람과 보낸 사람만 볼 수 있다 — 게시물과 달리
+     * 타임캡슐은 남에게 공개되는 자원이 아니다. 보낸 사람도 내용은 받는 사람이 연 뒤에야 보인다
+     * ({@code OPENED}일 때만 내용을 담는 규칙이 둘 다에게 똑같이 걸린다).
      */
     @Transactional(readOnly = true)
     public TimeCapsuleDetail get(Long userId, Long capsuleId) {
         TimeCapsule capsule = findCapsule(capsuleId);
-        accessGuard.checkOwner(capsule, userId);
+        accessGuard.checkAccess(capsule, userId);
         return toDetail(capsule);
     }
 
@@ -89,10 +116,12 @@ public class TimeCapsuleService {
      * 캡슐을 연다(TC-05). {@code UNLOCKABLE}이어야만 열 수 있다 — 아직 해제 조건이
      * 안 됐으면 {@code CAPSULE_NOT_UNLOCKABLE}(해제 조건 종류를 details에 담는다),
      * 이미 열었으면 대신 {@code GET}을 쓰라는 뜻으로 {@code CAPSULE_ALREADY_OPENED}다.
+     * 받는 사람만 열 수 있고, 남이 보낸 캡슐이면 보낸 사람에게 열었다고 알린다
+     * (보낸 사람이 이미 자기 목록에서 지웠으면 알리지 않는다).
      */
     public TimeCapsuleDetail open(Long userId, Long capsuleId) {
         TimeCapsule capsule = findCapsule(capsuleId);
-        accessGuard.checkOwner(capsule, userId);
+        accessGuard.checkRecipient(capsule, userId);
 
         if (capsule.isOpened()) {
             throw new BusinessException(ErrorCode.CAPSULE_ALREADY_OPENED);
@@ -102,7 +131,17 @@ public class TimeCapsuleService {
                     Map.of("unlockType", capsule.getUnlockType()));
         }
         capsule.open(LocalDateTime.now());
+        if (!capsule.isToSelf() && capsule.getSenderDeletedAt() == null) {
+            notifyOpened(capsule);
+        }
         return toDetail(capsule);
+    }
+
+    private void notifyOpened(TimeCapsule capsule) {
+        notificationService.notify(capsule.getSender(), NotificationType.CAPSULE_OPENED,
+                "타임캡슐을 열었어요",
+                capsule.getOwner().getNickname() + "님이 \"" + capsule.getTitle() + "\" 캡슐을 열었어요.",
+                NotificationTargetType.TIME_CAPSULE, capsule.getId());
     }
 
     /**
@@ -113,6 +152,24 @@ public class TimeCapsuleService {
     public CursorPage<TimeCapsuleSummary> list(Long userId, String cursor, int size) {
         Long cursorId = CursorCodec.decode(cursor);
         List<TimeCapsule> fetched = timeCapsuleRepository.findAllByOwner(userId, cursorId, PageRequest.of(0, size + 1));
+
+        boolean hasNext = fetched.size() > size;
+        List<TimeCapsule> page = hasNext ? fetched.subList(0, size) : fetched;
+        List<TimeCapsuleSummary> summaries = page.stream().map(this::toSummary).toList();
+
+        CursorMeta meta = !hasNext ? CursorMeta.last()
+                : CursorMeta.of(CursorCodec.encode(page.get(page.size() - 1).getId()));
+        return new CursorPage<>(summaries, meta);
+    }
+
+    /**
+     * 내가 다른 사람에게 보낸 캡슐, 최신순. 봉인 중에는 제목 · 받는 사람 · 조건 · 상태만 보이고,
+     * 받는 사람이 연 뒤에야 첫 사진이 보인다(받은 목록과 같은 {@code toSummary()} 규칙).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<TimeCapsuleSummary> listSent(Long userId, String cursor, int size) {
+        Long cursorId = CursorCodec.decode(cursor);
+        List<TimeCapsule> fetched = timeCapsuleRepository.findAllSentBy(userId, cursorId, PageRequest.of(0, size + 1));
 
         boolean hasNext = fetched.size() > size;
         List<TimeCapsule> page = hasNext ? fetched.subList(0, size) : fetched;
@@ -161,7 +218,7 @@ public class TimeCapsuleService {
         BigDecimal currentLat = BigDecimal.valueOf(request.lat());
         BigDecimal currentLng = BigDecimal.valueOf(request.lng());
 
-        List<TimeCapsule> candidates = timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        List<TimeCapsule> candidates = timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 userId, UnlockType.LOCATION, TimeCapsuleStatus.SEALED);
 
         List<TimeCapsuleSummary> newlyUnlockable = new ArrayList<>();
@@ -186,7 +243,7 @@ public class TimeCapsuleService {
      * @return 새로 {@code UNLOCKABLE}이 된 캡슐 수(스케줄러가 로그를 남기는 용도)
      */
     public int unlockDueDateCapsules(LocalDate today) {
-        List<TimeCapsule> due = timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqual(
+        List<TimeCapsule> due = timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqualAndRecipientDeletedAtIsNull(
                 UnlockType.DATE, TimeCapsuleStatus.SEALED, today);
         for (TimeCapsule capsule : due) {
             capsule.markUnlockable();
@@ -253,16 +310,23 @@ public class TimeCapsuleService {
     }
 
     /**
-     * 타임캡슐을 지운다(TC-07). 상태 전환이 아니라 실제로 지운다(ADR-007의 예외) —
-     * 본인만 걸린 데이터라서다. 담긴 사진·영상(`media`)은 다른 곳에서도 쓸 수 있어
+     * 타임캡슐을 내 목록에서 지운다(TC-07). 받는 사람과 보낸 사람은 각자 자기 목록에서만
+     * 지우고, 두 사람 다 지웠을 때(나에게 쓴 캡슐은 바로) 실제로 지운다(ADR-007의 예외) —
+     * 두 사람 말고는 걸린 데이터가 없어서다. 담긴 사진·영상(`media`)은 다른 곳에서도 쓸 수 있어
      * 같이 안 지운다 — {@code time_capsule_media}만 DB의 {@code ON DELETE CASCADE}로
      * 함께 지워지고(`V1__init.sql`의 `tcm_capsule_fk`), {@code media} 테이블은 그대로다.
      * 봉인 상태에서도 지울 수 있다 — 상태를 안 가린다.
      */
     public void delete(Long userId, Long capsuleId) {
         TimeCapsule capsule = findCapsule(capsuleId);
-        accessGuard.checkOwner(capsule, userId);
-        timeCapsuleRepository.delete(capsule);
+        LocalDateTime now = LocalDateTime.now();
+        switch (accessGuard.checkAccess(capsule, userId)) {
+            case RECIPIENT -> capsule.deleteForRecipient(now);
+            case SENDER -> capsule.deleteForSender(now);
+        }
+        if (capsule.isDeletedByEveryone()) {
+            timeCapsuleRepository.delete(capsule);
+        }
     }
 
     private TimeCapsule findCapsule(Long capsuleId) {
@@ -275,8 +339,7 @@ public class TimeCapsuleService {
      * 같이 오면(둘 다 보냄) DB CHECK는 안 걸려도(팩토리가 필요한 필드만 복사해서) 스펙이
      * 명시한 {@code INVALID_UNLOCK_CONDITION}이라, 여기서 먼저 걸러야 한다.
      */
-    private TimeCapsule buildCapsule(Long userId, TimeCapsuleCreateRequest request) {
-        User owner = userRepository.getReferenceById(userId);
+    private TimeCapsule buildCapsule(User sender, User owner, TimeCapsuleCreateRequest request) {
         boolean hasLocationFields = request.unlockLat() != null || request.unlockLng() != null
                 || request.unlockRadiusMeters() != null;
         return switch (request.unlockType()) {
@@ -287,14 +350,14 @@ public class TimeCapsuleService {
                 if (!request.unlockDate().isAfter(LocalDate.now())) {
                     throw new BusinessException(ErrorCode.INVALID_REQUEST);
                 }
-                yield TimeCapsule.sealUntilDate(owner, request.title(), request.content(), request.unlockDate());
+                yield TimeCapsule.sealUntilDate(sender, owner, request.title(), request.content(), request.unlockDate());
             }
             case LOCATION -> {
                 if (request.unlockLat() == null || request.unlockLng() == null
                         || request.unlockRadiusMeters() == null || request.unlockDate() != null) {
                     throw new BusinessException(ErrorCode.INVALID_UNLOCK_CONDITION);
                 }
-                yield TimeCapsule.sealAtPlace(owner, request.title(), request.content(),
+                yield TimeCapsule.sealAtPlace(sender, owner, request.title(), request.content(),
                         BigDecimal.valueOf(request.unlockLat()), BigDecimal.valueOf(request.unlockLng()),
                         request.unlockRadiusMeters(), request.placeName());
             }

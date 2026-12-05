@@ -1,5 +1,6 @@
 package com.evergarden.evergardenbackend.timecapsule.dto;
 
+import com.evergarden.evergardenbackend.community.dto.Author;
 import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus;
 import com.evergarden.evergardenbackend.timecapsule.entity.UnlockType;
 import java.time.LocalDate;
@@ -22,5 +23,9 @@ public record TimeCapsuleSummary(
         /** {@code DATE}일 때만. 그 밖엔 null */
         LocalDate unlockDate,
         /** {@code LOCATION}일 때만(이름을 안 정했으면 null). 그 밖엔 null */
-        String placeName) {
+        String placeName,
+        /** 보낸 사람. 나에게 쓴 캡슐이면 null */
+        Author sender,
+        /** 받는 사람. 나에게 쓴 캡슐이면 null */
+        Author recipient) {
 }

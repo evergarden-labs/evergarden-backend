@@ -1,5 +1,9 @@
 package com.evergarden.evergardenbackend.timecapsule.service;
 
+import com.evergarden.evergardenbackend.community.dto.Author;
+import com.evergarden.evergardenbackend.media.service.MediaMapper;
+import com.evergarden.evergardenbackend.user.entity.User;
+import lombok.RequiredArgsConstructor;
 import com.evergarden.evergardenbackend.media.dto.MediaResponse;
 import com.evergarden.evergardenbackend.timecapsule.dto.TimeCapsuleDetail;
 import com.evergarden.evergardenbackend.timecapsule.dto.TimeCapsuleSummary;
@@ -9,9 +13,17 @@ import com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
-/** {@link TimeCapsule} 응답 변환. 목록은 {@link TimeCapsuleSummary}, 상세는 {@link TimeCapsuleDetail}. */
+/**
+ * {@link TimeCapsule} 응답 변환. 목록은 {@link TimeCapsuleSummary}, 상세는 {@link TimeCapsuleDetail}.
+ *
+ * <p>다른 사람에게 보낸 캡슐이면 보낸 사람·받는 사람을 둘 다 담는다 — 보는 쪽이 누구든 상대는
+ * 이미 아는 사람이라 가릴 게 없다. 나에게 쓴 캡슐이면 둘 다 null.
+ */
 @Component
+@RequiredArgsConstructor
 public class TimeCapsuleMapper {
+
+    private final MediaMapper mediaMapper;
 
     /**
      * @param thumbnailUrl 미리 계산해서 넘긴다. {@code OPENED}가 아닐 때 호출자가 실수로
@@ -22,7 +34,8 @@ public class TimeCapsuleMapper {
         return new TimeCapsuleSummary(
                 capsule.getId(), capsule.getTitle(), capsule.getStatus(), capsule.getUnlockType(),
                 capsule.isOpened() ? thumbnailUrl : null, capsule.getCreatedAt(), capsule.getOpenedAt(),
-                capsule.getUnlockDate(), capsule.getPlaceName());
+                capsule.getUnlockDate(), capsule.getPlaceName(),
+                senderOf(capsule), recipientOf(capsule));
     }
 
     /**
@@ -37,7 +50,20 @@ public class TimeCapsuleMapper {
                 capsule.getUnlockDate(), capsule.getPlaceName(),
                 unlockCondition(capsule),
                 opened ? capsule.getContent() : null,
-                opened ? media : List.of());
+                opened ? media : List.of(),
+                senderOf(capsule), recipientOf(capsule));
+    }
+
+    private Author senderOf(TimeCapsule capsule) {
+        return capsule.isToSelf() ? null : authorOf(capsule.getSender());
+    }
+
+    private Author recipientOf(TimeCapsule capsule) {
+        return capsule.isToSelf() ? null : authorOf(capsule.getOwner());
+    }
+
+    private Author authorOf(User user) {
+        return Author.of(user, mediaMapper.presignProfileUrl(user.getProfileMedia()));
     }
 
     private UnlockCondition unlockCondition(TimeCapsule capsule) {
