@@ -257,7 +257,7 @@ class TimeCapsuleServiceTest {
     // ── 조회(TC-03·06) ───────────────────────────────────────
 
     private TimeCapsule capsule(Long id) {
-        TimeCapsule capsule = TimeCapsule.sealUntilDate(author, "제목", "내용", LocalDate.now().plusDays(10));
+        TimeCapsule capsule = TimeCapsule.sealUntilDate(author, author, "제목", "내용", LocalDate.now().plusDays(10));
         ReflectionTestUtils.setField(capsule, "id", id);
         return capsule;
     }
@@ -354,7 +354,7 @@ class TimeCapsuleServiceTest {
     void 목록_열리는조건() {
         LocalDate unlockDate = LocalDate.now().plusDays(10);
         TimeCapsule byDate = capsule(2L);
-        TimeCapsule byPlace = TimeCapsule.sealAtPlace(author, "바다", "내용",
+        TimeCapsule byPlace = TimeCapsule.sealAtPlace(author, author, "바다", "내용",
                 new java.math.BigDecimal("35.1587"), new java.math.BigDecimal("129.1604"), 300, "해운대해수욕장");
         ReflectionTestUtils.setField(byPlace, "id", 1L);
         given(timeCapsuleRepository.findAllByOwner(org.mockito.ArgumentMatchers.eq(USER_ID),
@@ -516,7 +516,7 @@ class TimeCapsuleServiceTest {
     // ── 위치 해제 판정(TC-04) ─────────────────────────────────
 
     private TimeCapsule locationCapsule(Long id, double lat, double lng, int radiusMeters) {
-        TimeCapsule capsule = TimeCapsule.sealAtPlace(author, "한라산 기억", "그날의 기억",
+        TimeCapsule capsule = TimeCapsule.sealAtPlace(author, author, "한라산 기억", "그날의 기억",
                 java.math.BigDecimal.valueOf(lat), java.math.BigDecimal.valueOf(lng), radiusMeters, "한라산");
         ReflectionTestUtils.setField(capsule, "id", id);
         return capsule;

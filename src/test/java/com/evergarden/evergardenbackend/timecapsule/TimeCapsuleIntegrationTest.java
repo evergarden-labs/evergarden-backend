@@ -93,7 +93,7 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
     }
 
     private Long openedCapsule(String title, LocalDateTime openedAt) {
-        TimeCapsule capsule = TimeCapsule.sealUntilDate(user, title, "내용", java.time.LocalDate.now().plusDays(1));
+        TimeCapsule capsule = TimeCapsule.sealUntilDate(user, user, title, "내용", java.time.LocalDate.now().plusDays(1));
         org.springframework.test.util.ReflectionTestUtils.setField(capsule, "status",
                 com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.OPENED);
         org.springframework.test.util.ReflectionTestUtils.setField(capsule, "openedAt", openedAt);

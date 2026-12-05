@@ -287,14 +287,14 @@ public class TimeCapsuleService {
                 if (!request.unlockDate().isAfter(LocalDate.now())) {
                     throw new BusinessException(ErrorCode.INVALID_REQUEST);
                 }
-                yield TimeCapsule.sealUntilDate(owner, request.title(), request.content(), request.unlockDate());
+                yield TimeCapsule.sealUntilDate(owner, owner, request.title(), request.content(), request.unlockDate());
             }
             case LOCATION -> {
                 if (request.unlockLat() == null || request.unlockLng() == null
                         || request.unlockRadiusMeters() == null || request.unlockDate() != null) {
                     throw new BusinessException(ErrorCode.INVALID_UNLOCK_CONDITION);
                 }
-                yield TimeCapsule.sealAtPlace(owner, request.title(), request.content(),
+                yield TimeCapsule.sealAtPlace(owner, owner, request.title(), request.content(),
                         BigDecimal.valueOf(request.unlockLat()), BigDecimal.valueOf(request.unlockLng()),
                         request.unlockRadiusMeters(), request.placeName());
             }
