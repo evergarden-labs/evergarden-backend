@@ -43,12 +43,17 @@ $COMPOSE pull "app-$IDLE"
 echo "4. app-$IDLE 새 이미지로 기동"
 $COMPOSE up -d "app-$IDLE"
 
-echo "5. app-$IDLE 헬스체크 (컨테이너 내부에서, 최대 30초 대기)"
+echo "5. app-$IDLE 헬스체크 (컨테이너 내부에서, 최대 105초 대기)"
 # 호스트에 포트를 안 열어두니, docker compose exec로 컨테이너 안에서 직접
 # curl을 쏜다 — 바깥에서 app-$IDLE에 직접 접근할 수 있는 경로는 없다.
+# --max-time을 꼭 줘야 한다 — 없으면 앱이 떠 있는데 /actuator/health 자체가
+# (예: 깨진 Redis 커넥션 체크에 걸려서) 응답을 안 주는 상황에서 curl 호출
+# 하나가 안 끝나고 영원히 매달려, 이 반복문 전체가 멈춰버린다(실전에서
+# Metaspace OOM 뒤 Redis 헬스체크가 걸려서 1시간 동안 멈춰 있던 사고로 확인,
+# 2026-12-05).
 HEALTHY=false
 for _ in $(seq 1 15); do
-    if $COMPOSE exec -T "app-$IDLE" curl -sf http://localhost:8080/actuator/health > /dev/null 2>&1; then
+    if $COMPOSE exec -T "app-$IDLE" curl -sf --max-time 5 http://localhost:8080/actuator/health > /dev/null 2>&1; then
         HEALTHY=true
         break
     fi
