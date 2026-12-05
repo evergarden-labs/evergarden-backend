@@ -19,6 +19,7 @@ import com.evergarden.evergardenbackend.global.security.Role;
 import com.evergarden.evergardenbackend.global.security.SecurityErrorResponder;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -66,6 +67,22 @@ class GardenControllerTest {
     @DisplayName("로그인하지 않으면 401")
     void 비로그인() throws Exception {
         mvc.perform(get("/garden"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("도감 조회는 서비스에 위임한다")
+    void 도감_조회() throws Exception {
+        given(gardenService.listGardenObjects()).willReturn(List.of());
+
+        mvc.perform(get("/garden-objects").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("도감도 로그인하지 않으면 401")
+    void 도감_비로그인() throws Exception {
+        mvc.perform(get("/garden-objects"))
                 .andExpect(status().isUnauthorized());
     }
 }

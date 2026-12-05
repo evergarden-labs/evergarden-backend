@@ -5,11 +5,14 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 import com.evergarden.evergardenbackend.garden.dto.Garden;
+import com.evergarden.evergardenbackend.garden.dto.GardenObjectResponse;
 import com.evergarden.evergardenbackend.garden.entity.GardenObject;
 import com.evergarden.evergardenbackend.garden.entity.GardenObjectType;
 import com.evergarden.evergardenbackend.garden.entity.UserGardenObject;
 import com.evergarden.evergardenbackend.garden.repository.GardenObjectRepository;
 import com.evergarden.evergardenbackend.garden.repository.UserGardenObjectRepository;
+import com.evergarden.evergardenbackend.place.entity.Region;
+import com.evergarden.evergardenbackend.place.entity.RegionLevel;
 import com.evergarden.evergardenbackend.user.entity.User;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -70,5 +73,24 @@ class GardenServiceTest {
         assertThat(result.totalCount()).isEqualTo(10);
         assertThat(result.objects().get(0).stage()).isEqualTo(1);
         assertThat(result.objects().get(0).gardenObject().gardenObjectId()).isEqualTo(100L);
+    }
+
+    @Test
+    @DisplayName("도감은 해금 여부와 무관하게 전체 식물을 지역과 함께 준다")
+    void 도감_전체() {
+        Region busan = Region.builder().code("26").name("부산광역시").level(RegionLevel.SIDO).build();
+        GardenObject camellia = GardenObject.builder()
+                .name("동백꽃").type(GardenObjectType.PLANT).maxStage((short) 3).region(busan).build();
+        ReflectionTestUtils.setField(camellia, "id", 3L);
+        GardenObject common = GardenObject.builder()
+                .name("공통 돌").type(GardenObjectType.OBJECT).maxStage((short) 1).build();
+        ReflectionTestUtils.setField(common, "id", 17L);
+        given(gardenObjectRepository.findAllByOrderByIdAsc()).willReturn(List.of(camellia, common));
+
+        List<GardenObjectResponse> result = service.listGardenObjects();
+
+        assertThat(result).extracting(GardenObjectResponse::name).containsExactly("동백꽃", "공통 돌");
+        assertThat(result.get(0).region().code()).isEqualTo("26");
+        assertThat(result.get(1).region()).isNull();
     }
 }

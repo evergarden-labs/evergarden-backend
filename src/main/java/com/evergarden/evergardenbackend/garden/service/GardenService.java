@@ -1,6 +1,7 @@
 package com.evergarden.evergardenbackend.garden.service;
 
 import com.evergarden.evergardenbackend.garden.dto.Garden;
+import com.evergarden.evergardenbackend.garden.dto.GardenObjectResponse;
 import com.evergarden.evergardenbackend.garden.dto.UserGardenObjectResponse;
 import com.evergarden.evergardenbackend.garden.entity.UserGardenObject;
 import com.evergarden.evergardenbackend.garden.repository.GardenObjectRepository;
@@ -30,5 +31,15 @@ public class GardenService {
         List<UserGardenObjectResponse> objects = unlocked.stream().map(UserGardenObjectResponse::of).toList();
         long totalCount = gardenObjectRepository.count();
         return new Garden(objects, objects.size(), (int) totalCount);
+    }
+
+    /**
+     * 도감(GARDEN-01 도감) — 해금 여부와 무관한 전체 식물·오브젝트. 사용자마다 다르지 않은
+     * 마스터 데이터라 내 해금 상태는 담지 않는다 — 앱이 {@code GET /garden}과 합쳐서
+     * 해금한 것과 아직 못 얻은 것을 나눠 그린다. 아직 못 얻은 칸에도 "어느 지역에서
+     * 얻는지"를 보여 줘야 해서 필요하다({@code GET /garden}은 해금한 것만 준다).
+     */
+    public List<GardenObjectResponse> listGardenObjects() {
+        return gardenObjectRepository.findAllByOrderByIdAsc().stream().map(GardenObjectResponse::of).toList();
     }
 }
