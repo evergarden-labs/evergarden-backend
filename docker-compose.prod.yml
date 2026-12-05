@@ -88,6 +88,13 @@ services:
       # 뜨면서 application.properties의 값 대신 로컬 기본값(localhost 등)을 보게 된다.
       - SPRING_PROFILES_ACTIVE=prod
       - JAVA_TOOL_OPTIONS=-Xmx300m -XX:MaxMetaspaceSize=224m
+      # 서버 시간대. 베이스 이미지(eclipse-temurin)는 기본이 UTC라, 안 주면 JVM이 UTC로 뜬다.
+      # 시각은 LocalDateTime(시간대 없는 벽시계 값)으로 만들고 응답하니 UTC 벽시계가 그대로
+      # 나가서 앱 · 관리자 화면의 모든 시각이 9시간 이르게 보이고, LocalDate.now()를 쓰는
+      # 곳(여행 진행 상태, 타임캡슐 해제일 검사, 대시보드 '오늘 가입')은 00~09시 사이에
+      # 하루 전 날짜를 '오늘'로 본다. 로컬은 맥이 KST라 안 보였다(2026-12-06 확인).
+      # DB는 timestamptz라 이 값을 바꿔도 이미 저장된 시각은 틀어지지 않는다.
+      - TZ=Asia/Seoul
 
   app-green:
     image: ghcr.io/evergarden-labs/evergarden-backend:latest
@@ -102,6 +109,7 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=prod
       - JAVA_TOOL_OPTIONS=-Xmx300m -XX:MaxMetaspaceSize=224m
+      - TZ=Asia/Seoul
 
   caddy:
     image: caddy:2-alpine
