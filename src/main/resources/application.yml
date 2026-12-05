@@ -163,8 +163,8 @@ springdoc:
   default-consumes-media-type: application/json
 
 # 헬스체크 — /actuator/health 하나만 연다. ALB 없이 EC2 단일 인스턴스라 필수는 아니지만,
-# DB·Redis 연결이 끊겼을 때(겪어본 사고 유형이다 — RDS 미생성, Redis SSL 불일치) 로그를
-# 뒤지지 않고 바로 알 수 있다. 다른 actuator 엔드포인트는 열지 않는다
+# DB 연결이 끊겼을 때(겪어본 사고 유형이다 — RDS 미생성) 로그를 뒤지지 않고 바로 알 수 있다.
+# 다른 actuator 엔드포인트는 열지 않는다
 management:
   endpoints:
     web:
@@ -173,3 +173,12 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    # Redis 헬스 체크를 끈다 — 이 앱은 Redis를 StringRedisTemplate(블로킹)로만 쓰는데도,
+    # LettuceConnectionFactory가 ReactiveRedisConnectionFactory도 같이 구현하고 있어서
+    # Spring Boot가 리액티브 쪽 헬스 인디케이터를 자동으로 골라 쓴다. 이 리액티브 경로가
+    # 커넥션을 맺을 때마다 클래스를 새로 로드하면서 회수가 안 돼 OutOfMemoryError: Metaspace로
+    # blue·green이 둘 다 멈추는 사고가 났다(2026-12-05, dmesg·앱 로그로 확인). 앱이 실제로
+    # 쓰지도 않는 경로라 꺼서 완전히 피한다.
+    redis:
+      enabled: false
