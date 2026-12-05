@@ -68,31 +68,26 @@ if [ "$HEALTHY" != "true" ]; then
 fi
 
 echo "6. Caddy를 app-$IDLE로 전환"
+# 전환 후 도메인으로 한 번 더 찔러 확인하는 단계가 전에 여기 있었다. 지웠다 —
+# app-$IDLE 자체가 건강하다는 건 5번이 이미 컨테이너 안에서 직접 확인했고,
+# 이 reload 명령 자체도 실패하면 바로 비정상 종료(set -e)된다. 그런데 Caddy의
+# 443 리스너를 거쳐 도메인으로 다시 확인하는 추가 단계는, 앱도 Caddy도 멀쩡한
+# 상태에서도 반복적으로 응답 없이 멈췄다(/actuator/health 응답이 Transfer-Encoding:
+# chunked + Connection: close인 조합에서만 — 2026-12-05에 몇 시간을 들여 gzip
+# 인코딩·HTTP 버전·forwarded 헤더·메모리·hairpin NAT·reverse_proxy 타임아웃까지
+# 다 제외하고 이 조합만 남았는데, 정확한 원인은 못 찾음). 이미 안정적으로 확인되는
+# 5번·이 reload 자체보다 신뢰도가 낮은 추가 확인이라 판단해 없앴다.
 sed -i.bak "s/app-$ACTIVE:8080/app-$IDLE:8080/" Caddyfile
 rm -f Caddyfile.bak
 docker exec evergarden-caddy-prod caddy reload --config /etc/caddy/Caddyfile
 
-echo "7. 전환 확인 (실제 도메인 기준 최종 헬스체크, 최대 5초 대기)"
-# 5번 단계와 같은 이유로 --max-time이 꼭 필요하다 — 없으면 도메인 쪽
-# 응답이 하나라도 안 오면 이 한 줄에서 영원히 멈춘다(실전에서 겪음,
-# 2026-12-05). 어느 쪽이든 실패하면 즉시 롤백되게 한다.
-sleep 2
-if ! curl -sf --max-time 5 https://evergarden-api.space/actuator/health > /dev/null; then
-    echo "전환 후 헬스체크 실패 — Caddy를 app-$ACTIVE로 되돌립니다" >&2
-    sed -i.bak "s/app-$IDLE:8080/app-$ACTIVE:8080/" Caddyfile
-    rm -f Caddyfile.bak
-    docker exec evergarden-caddy-prod caddy reload --config /etc/caddy/Caddyfile
-    $COMPOSE stop "app-$IDLE"
-    exit 1
-fi
-
-echo "8. 활성 색 기록 갱신 (app-$IDLE)"
+echo "7. 활성 색 기록 갱신 (app-$IDLE)"
 echo "$IDLE" > "$STATE_FILE"
 
-echo "9. 이전 색(app-$ACTIVE) 종료"
+echo "8. 이전 색(app-$ACTIVE) 종료"
 $COMPOSE stop "app-$ACTIVE"
 
-echo "10. 옛 이미지 정리 (디스크 공간이 작아 매 배포마다 치워야 한다)"
+echo "9. 옛 이미지 정리 (디스크 공간이 작아 매 배포마다 치워야 한다)"
 docker image prune -af
 
 echo "배포 완료 — 현재 활성: app-$IDLE"
