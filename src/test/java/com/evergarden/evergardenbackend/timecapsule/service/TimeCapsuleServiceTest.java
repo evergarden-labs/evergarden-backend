@@ -48,12 +48,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 class TimeCapsuleServiceTest {
 
     private static final Long USER_ID = 1L;
+    private static final Long STRANGER_ID = 9L;
 
     private final TimeCapsuleRepository timeCapsuleRepository = mock(TimeCapsuleRepository.class);
     private final TimeCapsuleMediaRepository timeCapsuleMediaRepository = mock(TimeCapsuleMediaRepository.class);
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
-    private final TimeCapsuleAccessGuard accessGuard = mock(TimeCapsuleAccessGuard.class);
+    private final TimeCapsuleAccessGuard accessGuard = new TimeCapsuleAccessGuard();
     private final MediaMapper mediaMapper = mock(MediaMapper.class);
     private final TimeCapsuleMapper timeCapsuleMapper = new TimeCapsuleMapper(mediaMapper);
     private final NotificationService notificationService = mock(NotificationService.class);
@@ -273,14 +274,12 @@ class TimeCapsuleServiceTest {
     }
 
     @Test
-    @DisplayName("남의 캡슐을 조회하면 403 — 접근가드에 위임한다")
+    @DisplayName("남의 캡슐을 조회하면 403 — 받는 사람도 보낸 사람도 아니다")
     void 조회_남의캡슐() {
         TimeCapsule capsule = capsule(5L);
         given(timeCapsuleRepository.findById(5L)).willReturn(Optional.of(capsule));
-        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.NOT_RESOURCE_OWNER))
-                .when(accessGuard).checkOwner(capsule, USER_ID);
 
-        assertThatThrownBy(() -> timeCapsuleService.get(USER_ID, 5L))
+        assertThatThrownBy(() -> timeCapsuleService.get(STRANGER_ID, 5L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_RESOURCE_OWNER);
     }
@@ -461,14 +460,12 @@ class TimeCapsuleServiceTest {
     }
 
     @Test
-    @DisplayName("남의 캡슐을 열면 403 — 접근가드에 위임한다")
+    @DisplayName("남의 캡슐을 열면 403 — 받는 사람도 보낸 사람도 아니다")
     void 열기_남의캡슐() {
         TimeCapsule capsule = capsule(5L);
         given(timeCapsuleRepository.findById(5L)).willReturn(Optional.of(capsule));
-        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.NOT_RESOURCE_OWNER))
-                .when(accessGuard).checkOwner(capsule, USER_ID);
 
-        assertThatThrownBy(() -> timeCapsuleService.open(USER_ID, 5L))
+        assertThatThrownBy(() -> timeCapsuleService.open(STRANGER_ID, 5L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_RESOURCE_OWNER);
     }
@@ -662,14 +659,12 @@ class TimeCapsuleServiceTest {
     }
 
     @Test
-    @DisplayName("남의 캡슐을 삭제하면 403 — 접근가드에 위임한다")
+    @DisplayName("남의 캡슐을 삭제하면 403 — 받는 사람도 보낸 사람도 아니다")
     void 삭제_남의캡슐() {
         TimeCapsule capsule = capsule(5L);
         given(timeCapsuleRepository.findById(5L)).willReturn(Optional.of(capsule));
-        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.NOT_RESOURCE_OWNER))
-                .when(accessGuard).checkOwner(capsule, USER_ID);
 
-        assertThatThrownBy(() -> timeCapsuleService.delete(USER_ID, 5L))
+        assertThatThrownBy(() -> timeCapsuleService.delete(STRANGER_ID, 5L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_RESOURCE_OWNER);
     }
@@ -758,5 +753,134 @@ class TimeCapsuleServiceTest {
         assertThatThrownBy(() -> timeCapsuleService.create(USER_ID, sendTo(4L)))
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
         verify(timeCapsuleRepository, never()).save(any());
+    }
+
+    // ── 역할별 조회 · 열기 · 삭제 ─────────────────────────────
+
+    /** 나(USER_ID)가 친구(2L)에게 보낸 캡슐 */
+    private TimeCapsule sentToFriend(User friend) {
+        TimeCapsule capsule = TimeCapsule.sealUntilDate(author, friend, "편지", "비밀 내용", LocalDate.now().plusDays(10));
+        ReflectionTestUtils.setField(capsule, "id", 7L);
+        given(timeCapsuleRepository.findById(7L)).willReturn(Optional.of(capsule));
+        return capsule;
+    }
+
+    @Test
+    @DisplayName("보낸 사람도 조회할 수 있지만, 받는 사람이 열기 전에는 내용이 안 보인다")
+    void 보낸사람_조회_봉인() {
+        sentToFriend(friend(2L, "바다정원사"));
+
+        TimeCapsuleDetail result = timeCapsuleService.get(USER_ID, 7L);
+
+        assertThat(result.title()).isEqualTo("편지");
+        assertThat(result.content()).isNull();
+        assertThat(result.recipient().nickname()).isEqualTo("바다정원사");
+    }
+
+    @Test
+    @DisplayName("받는 사람이 연 뒤에는 보낸 사람도 내용을 본다")
+    void 보낸사람_조회_열린뒤() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+        capsule.open(LocalDateTime.now());
+
+        TimeCapsuleDetail result = timeCapsuleService.get(USER_ID, 7L);
+
+        assertThat(result.content()).isEqualTo("비밀 내용");
+    }
+
+    @Test
+    @DisplayName("보낸 사람은 열 수 없다 — NOT_RESOURCE_OWNER")
+    void 보낸사람_열기() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+        capsule.markUnlockable();
+
+        assertThatThrownBy(() -> timeCapsuleService.open(USER_ID, 7L))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_RESOURCE_OWNER);
+        assertThat(capsule.isOpened()).isFalse();
+    }
+
+    @Test
+    @DisplayName("받는 사람이 열면 보낸 사람에게 열었어요 알림이 간다")
+    void 받는사람_열기_알림() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+        capsule.markUnlockable();
+
+        timeCapsuleService.open(2L, 7L);
+
+        verify(notificationService).notify(eq(author), eq(NotificationType.CAPSULE_OPENED), any(), any(),
+                eq(NotificationTargetType.TIME_CAPSULE), eq(7L));
+    }
+
+    @Test
+    @DisplayName("보낸 사람이 이미 지웠으면 열어도 알리지 않는다")
+    void 받는사람_열기_보낸사람지움() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+        capsule.markUnlockable();
+        capsule.deleteForSender(LocalDateTime.now());
+
+        timeCapsuleService.open(2L, 7L);
+
+        org.mockito.Mockito.verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    @DisplayName("나에게 쓴 캡슐을 열면 알림이 없다")
+    void 나에게쓴캡슐_열기_알림없음() {
+        TimeCapsule capsule = capsule(5L);
+        capsule.markUnlockable();
+        given(timeCapsuleRepository.findById(5L)).willReturn(Optional.of(capsule));
+
+        timeCapsuleService.open(USER_ID, 5L);
+
+        org.mockito.Mockito.verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    @DisplayName("보낸 사람이 지우면 보낸 사람 목록에서만 빠지고 행은 남는다")
+    void 보낸사람_삭제() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+
+        timeCapsuleService.delete(USER_ID, 7L);
+
+        assertThat(capsule.getSenderDeletedAt()).isNotNull();
+        assertThat(capsule.getRecipientDeletedAt()).isNull();
+        verify(timeCapsuleRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("받는 사람이 지우면 받는 사람 목록에서만 빠지고 행은 남는다")
+    void 받는사람_삭제() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+
+        timeCapsuleService.delete(2L, 7L);
+
+        assertThat(capsule.getRecipientDeletedAt()).isNotNull();
+        assertThat(capsule.getSenderDeletedAt()).isNull();
+        verify(timeCapsuleRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("두 사람 다 지우면 행을 실제로 지운다")
+    void 둘다_삭제() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+
+        timeCapsuleService.delete(2L, 7L);
+        timeCapsuleService.delete(USER_ID, 7L);
+
+        verify(timeCapsuleRepository).delete(capsule);
+    }
+
+    @Test
+    @DisplayName("내 목록에서 지운 캡슐은 나에겐 없는 것 — 조회 · 다시 삭제 모두 TIME_CAPSULE_NOT_FOUND")
+    void 지운캡슐_다시접근() {
+        TimeCapsule capsule = sentToFriend(friend(2L, "바다정원사"));
+        timeCapsuleService.delete(USER_ID, 7L);
+
+        assertThatThrownBy(() -> timeCapsuleService.get(USER_ID, 7L))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TIME_CAPSULE_NOT_FOUND);
+        assertThatThrownBy(() -> timeCapsuleService.delete(USER_ID, 7L))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TIME_CAPSULE_NOT_FOUND);
+        // 받는 사람은 그대로 본다
+        assertThat(timeCapsuleService.get(2L, 7L).title()).isEqualTo("편지");
     }
 }

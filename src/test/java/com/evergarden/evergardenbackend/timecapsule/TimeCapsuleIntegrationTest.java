@@ -266,6 +266,74 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("USER_NOT_FOUND"));
     }
 
+    @Test
+    @DisplayName("보낸 캡슐: 보낸 사람은 못 열고, 받는 사람이 열면 열었어요 알림이 저장되고 보낸 사람도 내용을 본다. 각자 지우다 둘 다 지우면 행이 사라진다")
+    void 보낸캡슐_열기와_역할별삭제() throws Exception {
+        User friend = userRepository.save(User.builder().nickname("바다정원사").build());
+        String friendToken = tokenProvider.issueAccessToken(friend.getId(), Role.USER);
+        TimeCapsule capsule = TimeCapsule.sealUntilDate(user, friend, "너에게", "비밀 내용", java.time.LocalDate.now().plusDays(1));
+        capsule.markUnlockable();
+        Long capsuleId = timeCapsuleRepository.saveAndFlush(capsule).getId();
+
+        // 보낸 사람은 볼 수 있지만 내용은 아직 없고, 열 수는 없다
+        mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.title").value("너에게"))
+                .andExpect(jsonPath("$.data.content").doesNotExist());
+        mvc.perform(post("/time-capsules/" + capsuleId + "/open").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("NOT_RESOURCE_OWNER"));
+
+        // 받는 사람이 열면 보낸 사람에게 알림이 가고, 보낸 사람도 내용을 본다
+        mvc.perform(post("/time-capsules/" + capsuleId + "/open").header("Authorization", "Bearer " + friendToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").value("비밀 내용"));
+        notificationRepository.flush();
+        assertThat(notificationRepository.findAll())
+                .anySatisfy(n -> {
+                    assertThat(n.getReceiver().getId()).isEqualTo(user.getId());
+                    assertThat(n.getType()).isEqualTo(NotificationType.CAPSULE_OPENED);
+                });
+        mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").value("비밀 내용"));
+
+        // 보낸 사람이 지우면 보낸 사람에겐 404, 받는 사람은 그대로 본다
+        mvc.perform(delete("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+        mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TIME_CAPSULE_NOT_FOUND"));
+        mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + friendToken))
+                .andExpect(status().isOk());
+        timeCapsuleRepository.flush();
+        assertThat(timeCapsuleRepository.findById(capsuleId)).isPresent();
+
+        // 받는 사람까지 지우면 행이 사라진다
+        mvc.perform(delete("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + friendToken))
+                .andExpect(status().isOk());
+        timeCapsuleRepository.flush();
+        assertThat(timeCapsuleRepository.findById(capsuleId)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("받는 사람이 먼저 지워도 보낸 사람은 그대로 보고, 받는 사람에겐 404다")
+    void 받는사람이_먼저_지우기() throws Exception {
+        User friend = userRepository.save(User.builder().nickname("바다정원사").build());
+        String friendToken = tokenProvider.issueAccessToken(friend.getId(), Role.USER);
+        Long capsuleId = timeCapsuleRepository.saveAndFlush(
+                TimeCapsule.sealUntilDate(user, friend, "너에게", "내용", java.time.LocalDate.now().plusDays(1))).getId();
+
+        mvc.perform(delete("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + friendToken))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + friendToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TIME_CAPSULE_NOT_FOUND"));
+        mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+    }
+
     private Long capsuleId(MvcResult result) throws Exception {
         JsonNode root = jsonMapper.readTree(result.getResponse().getContentAsString());
         return root.at("/data/capsuleId").asLong();
