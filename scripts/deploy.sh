@@ -77,8 +77,17 @@ echo "6. Caddy를 app-$IDLE로 전환"
 # 인코딩·HTTP 버전·forwarded 헤더·메모리·hairpin NAT·reverse_proxy 타임아웃까지
 # 다 제외하고 이 조합만 남았는데, 정확한 원인은 못 찾음). 이미 안정적으로 확인되는
 # 5번·이 reload 자체보다 신뢰도가 낮은 추가 확인이라 판단해 없앴다.
-sed -i.bak "s/app-$ACTIVE:8080/app-$IDLE:8080/" Caddyfile
-rm -f Caddyfile.bak
+#
+# sed -i는 쓰지 않는다 — 파일을 그 자리에서 고치는 게 아니라 임시 파일을 새로
+# 만들고 rename으로 덮어씌워서 inode가 바뀐다. docker-compose.prod.yml이
+# Caddyfile을 단일 파일로 바인드 마운트하는데(컨테이너는 마운트 시점 inode를
+# 그대로 참조하므로), inode가 바뀌면 컨테이너는 옛 내용을 계속 보게 되어 caddy
+# reload가 에러 없이 "성공"해도 실제로는 전환이 안 된다. 옛 색이 아직 살아있는
+# 동안은 안 들키고, 8번에서 옛 색을 끈 뒤에야 502로 터진다(실전에서 겪은 사고,
+# 2026-12-05). 그래서 rename 없이 같은 inode에 내용만 덮어쓴다.
+sed "s/app-$ACTIVE:8080/app-$IDLE:8080/" Caddyfile > Caddyfile.tmp
+cat Caddyfile.tmp > Caddyfile
+rm -f Caddyfile.tmp
 docker exec evergarden-caddy-prod caddy reload --config /etc/caddy/Caddyfile
 
 echo "7. 활성 색 기록 갱신 (app-$IDLE)"
