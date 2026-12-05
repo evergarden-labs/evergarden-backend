@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.evergarden.evergardenbackend.community.entity.Post;
@@ -188,5 +189,40 @@ class TripImportServiceTest {
         assertThat(copiedPlace.getDayNumber()).isEqualTo((short) 1);
         assertThat(copiedPlace.getSortOrder()).isEqualTo((short) 1);
         assertThat(copiedPlace.getMemo()).isEqualTo("메모");
+    }
+
+    // ── previewCourse (COMM-03) ──────────────────────────────────
+
+    @Test
+    @DisplayName("미리보기: 삭제된 게시물은 POST_NOT_FOUND")
+    void 미리보기_삭제된_게시물() {
+        Post deleted = post(1L, ShareType.COURSE, original);
+        deleted.delete();
+        given(postRepository.findById(1L)).willReturn(Optional.of(deleted));
+
+        assertThatThrownBy(() -> service.previewCourse(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.POST_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("미리보기: 코스를 공유하지 않았거나 원본이 지워졌으면 TRIP_NOT_FOUND")
+    void 미리보기_공유된_코스_없음() {
+        given(postRepository.findById(1L)).willReturn(Optional.of(post(1L, ShareType.ARCHIVE, null)));
+
+        assertThatThrownBy(() -> service.previewCourse(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TRIP_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("미리보기: 소유자가 아니어도 원본 상세를 그대로 주고, 아무것도 저장하지 않는다")
+    void 미리보기_원본_상세() {
+        given(postRepository.findById(1L)).willReturn(Optional.of(post(1L, ShareType.COURSE, original)));
+        TripDetail detail = mock(TripDetail.class);
+        given(tripService.toDetail(original)).willReturn(detail);
+
+        assertThat(service.previewCourse(1L)).isSameAs(detail);
+        verify(tripRepository, never()).save(any());
     }
 }

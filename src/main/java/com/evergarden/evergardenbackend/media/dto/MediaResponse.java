@@ -32,4 +32,13 @@ public record MediaResponse(
                 media.getWidth(), media.getHeight(), media.getDurationMs(), media.getSizeBytes(),
                 media.getTakenAt(), media.getLat(), media.getLng(), media.getCreatedAt());
     }
+
+    /**
+     * 촬영 위치(lat·lng)를 뺀 사본. 게시물로 공개된 아카이브를 남이 볼 때(COMM-03) 쓴다 —
+     * 사진은 공개했어도 찍은 곳의 정확한 좌표(집 근처 등)까지 내보내지 않으려는 것이다.
+     */
+    public MediaResponse withoutLocation() {
+        return new MediaResponse(mediaId, status, type, url, thumbnailUrl, width, height, durationMs,
+                sizeBytes, takenAt, null, null, createdAt);
+    }
 }
