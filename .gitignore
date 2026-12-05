@@ -48,3 +48,8 @@ src/main/resources/application.properties
 
 ### blue/green 중 지금 운영 중인 쪽을 기록 (EC2에만 있는 상태) ###
 .active-color
+### Caddy가 지금 프록시하는 색 — deploy.sh가 쓰는 EC2 상태 (caddy/Caddyfile 참고) ###
+caddy/active-upstream.caddy
+
+### 관리자 웹 빌드 결과 — evergarden-admin 배포 워크플로가 EC2에서 채운다 ###
+admin-web/

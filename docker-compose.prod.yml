@@ -19,7 +19,9 @@
 #      (jdbc:postgresql://<RDS 엔드포인트>:5432/evergarden)
 #   2. EC2의 보안 그룹에서 RDS로 5432 아웃바운드가 막혀 있지 않은지,
 #      RDS 보안 그룹이 이 EC2 인스턴스에서 들어오는 5432를 허용하는지 확인
-#   3. Caddyfile이 로컬에 있는지 확인(.gitignore 대상이라 서버에서 직접 만들어야 함)
+#   3. Caddy 설정은 caddy/ 폴더째 마운트한다. 지금 운영 중인 색을 적는
+#      caddy/active-upstream.caddy와 관리자 웹 폴더(admin-web/)는 git 밖이라
+#      deploy.sh가 없으면 만든다 — 손으로 만들 필요는 없다.
 #   4. 패키지는 비공개다(organization이 Public을 막아둠) — 수동으로 pull하려면
 #      먼저 `docker login ghcr.io`가 돼 있어야 한다. deploy.yml의 deploy job은
 #      GITHUB_TOKEN으로 자동 로그인하니 평소엔 신경 안 써도 된다.
@@ -114,7 +116,12 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # 파일 하나가 아니라 폴더를 마운트한다 — 파일 하나만 마운트하면 git pull이나
+      # 파일 교체로 inode가 바뀌는 순간 컨테이너가 옛 내용을 계속 본다(2026-12-05 사고).
+      - ./caddy:/etc/caddy:ro
+      # 관리자 웹 정적 파일 (admin.<도메인>). evergarden-admin 리포의 배포 워크플로가
+      # 이 폴더 안의 파일만 바꿔 넣는다 — 폴더 자체는 그대로라 마운트가 끊기지 않는다.
+      - ./admin-web:/srv/admin:ro
       - caddy-data-prod:/data
       - caddy-config-prod:/config
 

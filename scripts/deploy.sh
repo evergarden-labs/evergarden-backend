@@ -22,10 +22,17 @@ cd "$(dirname "$0")/.."
 
 COMPOSE="docker compose -f docker-compose.prod.yml"
 STATE_FILE=".active-color"
+# Caddy가 프록시할 색. caddy/Caddyfile이 import한다 — git 밖이라 배포가 git이
+# 추적하는 파일을 고치지 않는다(서버의 git pull이 로컬 변경과 안 부딪힌다).
+UPSTREAM_FILE="caddy/active-upstream.caddy"
+
+write_upstream() {
+    # caddy/ 폴더째 마운트돼 있어서 파일을 새로 써도 컨테이너가 바로 본다.
+    printf '(app_upstream) {\n\treverse_proxy app-%s:8080\n}\n' "$1" > "$UPSTREAM_FILE"
+}
 
 echo "1. 현재 활성 색 확인"
-# 상태 파일이 없으면(최초 배포) blue가 활성이라고 가정한다 — Caddyfile도
-# 처음엔 app-blue를 가리키도록 맞춰둔다.
+# 상태 파일이 없으면(최초 배포) blue가 활성이라고 가정한다.
 ACTIVE=$(cat "$STATE_FILE" 2>/dev/null || echo "blue")
 if [ "$ACTIVE" = "blue" ]; then
     IDLE="green"
@@ -33,6 +40,15 @@ else
     IDLE="blue"
 fi
 echo "   활성: app-$ACTIVE / 이번에 새로 띄울 쪽: app-$IDLE"
+
+# 처음 배포하거나, Caddyfile을 git이 추적하던 예전 구조에서 넘어올 때는 이 파일이
+# 없다 — 지금 운영 중인 색으로 만들어 둬야 2번에서 Caddy가 그대로 그쪽을 본다.
+if [ ! -f "$UPSTREAM_FILE" ]; then
+    echo "   $UPSTREAM_FILE 이 없어 app-$ACTIVE로 만듭니다"
+    write_upstream "$ACTIVE"
+fi
+# 없으면 docker가 root 소유로 만들어 버려서, 관리자 웹 배포(러너 유저)가 못 쓴다.
+mkdir -p admin-web
 
 echo "2. redis·caddy 기동 확인"
 $COMPOSE up -d redis caddy
@@ -78,17 +94,18 @@ echo "6. Caddy를 app-$IDLE로 전환"
 # 다 제외하고 이 조합만 남았는데, 정확한 원인은 못 찾음). 이미 안정적으로 확인되는
 # 5번·이 reload 자체보다 신뢰도가 낮은 추가 확인이라 판단해 없앴다.
 #
-# sed -i는 쓰지 않는다 — 파일을 그 자리에서 고치는 게 아니라 임시 파일을 새로
-# 만들고 rename으로 덮어씌워서 inode가 바뀐다. docker-compose.prod.yml이
-# Caddyfile을 단일 파일로 바인드 마운트하는데(컨테이너는 마운트 시점 inode를
-# 그대로 참조하므로), inode가 바뀌면 컨테이너는 옛 내용을 계속 보게 되어 caddy
-# reload가 에러 없이 "성공"해도 실제로는 전환이 안 된다. 옛 색이 아직 살아있는
-# 동안은 안 들키고, 8번에서 옛 색을 끈 뒤에야 502로 터진다(실전에서 겪은 사고,
-# 2026-12-05). 그래서 rename 없이 같은 inode에 내용만 덮어쓴다.
-sed "s/app-$ACTIVE:8080/app-$IDLE:8080/" Caddyfile > Caddyfile.tmp
-cat Caddyfile.tmp > Caddyfile
-rm -f Caddyfile.tmp
-docker exec evergarden-caddy-prod caddy reload --config /etc/caddy/Caddyfile
+# 예전에는 Caddyfile 자체를 sed로 고쳤다. Caddyfile을 파일 하나로 바인드 마운트해서
+# inode가 바뀌면 컨테이너가 옛 내용을 계속 보는 사고(2026-12-05)가 있었고, git이
+# 추적하는 파일을 서버에서 고치니 Caddyfile이 바뀐 커밋을 git pull할 때 부딪혔다.
+# 지금은 caddy/ 폴더째 마운트하고, 색은 git 밖의 $UPSTREAM_FILE 에만 적는다.
+write_upstream "$IDLE"
+if ! docker exec evergarden-caddy-prod caddy reload --config /etc/caddy/Caddyfile; then
+    # 파일만 바뀌고 Caddy는 옛 색을 보는 어긋난 상태로 남기지 않는다.
+    write_upstream "$ACTIVE"
+    echo "Caddy reload 실패 — app-$ACTIVE가 그대로 운영 중입니다. app-$IDLE을 끕니다" >&2
+    $COMPOSE stop "app-$IDLE"
+    exit 1
+fi
 
 echo "7. 활성 색 기록 갱신 (app-$IDLE)"
 echo "$IDLE" > "$STATE_FILE"
