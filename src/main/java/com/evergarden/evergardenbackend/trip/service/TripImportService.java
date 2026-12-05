@@ -40,15 +40,18 @@ public class TripImportService {
     private final UserRepository userRepository;
     private final TripService tripService;
 
-    public TripDetail importCourse(Long userId, Long postId, ImportCourseRequest request) {
-        Post post = postRepository.findById(postId)
-                .filter(p -> !p.isDeleted())
-                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+    /**
+     * 게시물에 공유된 코스를 남도 볼 수 있게 읽기 전용으로 준다(COMM-03) — 가져오기 전에
+     * 장소 · 순서 · 메모를 미리 보는 용도다. 작성자가 커뮤니티에 공개했기 때문에 일정 소유자가
+     * 아니어도 볼 수 있고, 게시물을 거쳐서만 열린다(게시물이 지워지면 함께 닫힌다).
+     */
+    @Transactional(readOnly = true)
+    public TripDetail previewCourse(Long postId) {
+        return tripService.toDetail(sharedTripOf(postId));
+    }
 
-        Trip original = post.getSharedTrip();
-        if (original == null) {
-            throw new BusinessException(ErrorCode.TRIP_NOT_FOUND);
-        }
+    public TripDetail importCourse(Long userId, Long postId, ImportCourseRequest request) {
+        Trip original = sharedTripOf(postId);
 
         LocalDate startDate = request.startDate();
         LocalDate endDate = startDate.plusDays(original.durationDays() - 1);
@@ -67,6 +70,18 @@ public class TripImportService {
         copyPlaces(original, copy);
 
         return tripService.toDetail(copy);
+    }
+
+    /** 지워진 게시물이면 POST_NOT_FOUND, 코스를 공유하지 않았거나 원본이 지워졌으면 TRIP_NOT_FOUND. */
+    private Trip sharedTripOf(Long postId) {
+        Post post = postRepository.findById(postId)
+                .filter(p -> !p.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        Trip original = post.getSharedTrip();
+        if (original == null) {
+            throw new BusinessException(ErrorCode.TRIP_NOT_FOUND);
+        }
+        return original;
     }
 
     private void copyRegions(Trip original, Trip copy) {

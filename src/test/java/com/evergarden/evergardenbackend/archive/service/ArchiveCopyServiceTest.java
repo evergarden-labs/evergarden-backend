@@ -6,8 +6,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
+import com.evergarden.evergardenbackend.archive.dto.SharedArchivePreview;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveItem;
@@ -28,6 +31,7 @@ import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.media.service.MediaStorageService;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -276,5 +280,63 @@ class ArchiveCopyServiceTest {
 
         assertThat(capturedDecorations).hasSize(1);
         assertThat(capturedDecorations.get(0).getStickerKey()).isEqualTo("st_heart");
+    }
+
+    // ── previewShared (COMM-03) ──────────────────────────────────
+
+    @Test
+    @DisplayName("미리보기: 삭제된 게시물은 POST_NOT_FOUND")
+    void 미리보기_삭제된_게시물() {
+        Post deleted = Post.builder().author(mock(User.class)).content("c")
+                .shareType(ShareType.ARCHIVE).sharedArchive(originalArchive(0, false)).build();
+        deleted.delete();
+        given(postRepository.findById(1L)).willReturn(Optional.of(deleted));
+
+        assertThatThrownBy(() -> service.previewShared(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.POST_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("미리보기: 아카이브를 공유하지 않았거나 원본이 지워졌으면 ARCHIVE_NOT_FOUND")
+    void 미리보기_공유된_아카이브_없음() {
+        Post post = Post.builder().author(mock(User.class)).content("c").shareType(ShareType.COURSE).build();
+        given(postRepository.findById(1L)).willReturn(Optional.of(post));
+
+        assertThatThrownBy(() -> service.previewShared(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.ARCHIVE_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("미리보기: 참여자가 아니어도 사진 · 캡션 · 스티커까지 보여 주되 촬영 위치는 빼고, 권한 검사 · 저장은 하지 않는다")
+    void 미리보기_원본_내용() {
+        Archive original = originalArchive(2, true);
+        // 촬영 위치가 있는 사진이어도 미리보기에는 안 나가야 한다
+        archiveItemRepository.findByArchiveOrderBySortOrderAsc(original).forEach(item -> {
+            ReflectionTestUtils.setField(item.getMedia(), "lat", new BigDecimal("33.5"));
+            ReflectionTestUtils.setField(item.getMedia(), "lng", new BigDecimal("126.5"));
+        });
+        Post post = Post.builder().author(mock(User.class)).content("c")
+                .shareType(ShareType.ARCHIVE).sharedArchive(original).build();
+        given(postRepository.findById(1L)).willReturn(Optional.of(post));
+        given(decorationRepository.findByArchiveOrderByZOrderAsc(original))
+                .willReturn(List.of(decorationOf(original)));
+
+        SharedArchivePreview result = service.previewShared(1L);
+
+        assertThat(result.archiveId()).isEqualTo(1L);
+        assertThat(result.title()).isEqualTo("원본");
+        assertThat(result.designKey()).isEqualTo("polaroid_mint");
+        assertThat(result.itemCount()).isEqualTo(2);
+        assertThat(result.items()).extracting("caption").containsExactly("c0", "c1");
+        assertThat(result.items().get(0).isCover()).isTrue();
+        assertThat(result.items()).allSatisfy(item -> {
+            assertThat(item.media().lat()).isNull();
+            assertThat(item.media().lng()).isNull();
+        });
+        assertThat(result.decorations()).extracting("stickerKey").containsExactly("st_heart");
+        verify(accessGuard, never()).checkViewable(any(), any());
+        verify(archiveRepository, never()).save(any());
     }
 }

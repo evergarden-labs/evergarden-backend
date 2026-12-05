@@ -5,12 +5,16 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
+import com.evergarden.evergardenbackend.archive.dto.SharedArchivePreview;
 import com.evergarden.evergardenbackend.archive.service.ArchiveCopyService;
+import com.evergarden.evergardenbackend.global.exception.BusinessException;
+import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.global.exception.GlobalExceptionHandler;
 import com.evergarden.evergardenbackend.global.security.AuthPrincipal;
 import com.evergarden.evergardenbackend.global.security.Role;
@@ -109,5 +113,26 @@ class ArchiveCopyControllerTest {
                                 {"title":"가져온 아카이브"}
                                 """))
                 .andExpect(status().isOk());
+    }
+
+    // ── 미리보기 (COMM-03) ───────────────────────────────────────
+
+    @Test
+    @DisplayName("GET /posts/{postId}/archive는 게시물 ID로 미리보기를 준다")
+    void 미리보기() throws Exception {
+        given(archiveCopyService.previewShared(1L)).willReturn(mock(SharedArchivePreview.class));
+
+        mvc.perform(get("/posts/1/archive"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("미리보기도 공유된 아카이브가 없으면 404 ARCHIVE_NOT_FOUND")
+    void 미리보기_공유아카이브_없음() throws Exception {
+        given(archiveCopyService.previewShared(1L)).willThrow(new BusinessException(ErrorCode.ARCHIVE_NOT_FOUND));
+
+        mvc.perform(get("/posts/1/archive"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("ARCHIVE_NOT_FOUND"));
     }
 }

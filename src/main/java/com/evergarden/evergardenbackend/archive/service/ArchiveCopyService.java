@@ -1,6 +1,7 @@
 package com.evergarden.evergardenbackend.archive.service;
 
 import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
+import com.evergarden.evergardenbackend.archive.dto.SharedArchivePreview;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveCollaborator;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
@@ -25,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 아카이브 복제(ARCH-15)와 공유 아카이브 가져오기(ARCH-16). */
+/** 아카이브 복제(ARCH-15)와 공유 아카이브 보기(COMM-03) · 가져오기(ARCH-16). */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -74,13 +75,7 @@ public class ArchiveCopyService {
      * 배치·순서만 {@code layoutTemplate}으로 남긴다(ADR-057) — {@link ArchiveItem}은 만들지 않는다.
      */
     public ArchiveDetail importShared(Long userId, Long postId, String title) {
-        Post post = postRepository.findById(postId)
-                .filter(p -> !p.isDeleted())
-                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        Archive original = post.getSharedArchive();
-        if (original == null) {
-            throw new BusinessException(ErrorCode.ARCHIVE_NOT_FOUND);
-        }
+        Archive original = sharedArchiveOf(postId);
 
         User newOwner = userRepository.getReferenceById(userId);
         Archive copy = Archive.builder()
@@ -145,6 +140,31 @@ public class ArchiveCopyService {
         return archiveItemRepository.findByArchiveOrderBySortOrderAsc(original).stream()
                 .map(item -> new ArchiveLayoutSlot(item.getSortOrder(), item.getLayout()))
                 .toList();
+    }
+
+    /**
+     * 게시물에 공유된 아카이브를 남도 볼 수 있게 읽기 전용으로 준다(COMM-03). 참여자가 아니어도
+     * 볼 수 있는 건 작성자가 커뮤니티에 공개했기 때문이라, 게시물을 거쳐서만 열린다 —
+     * 게시물이 지워지면 함께 닫힌다.
+     */
+    @Transactional(readOnly = true)
+    public SharedArchivePreview previewShared(Long postId) {
+        Archive original = sharedArchiveOf(postId);
+        List<ArchiveItem> items = archiveItemRepository.findByArchiveOrderBySortOrderAsc(original);
+        List<ArchiveDecoration> decorations = decorationRepository.findByArchiveOrderByZOrderAsc(original);
+        return archiveMapper.toPreview(original, items, decorations);
+    }
+
+    /** 지워진 게시물이면 POST_NOT_FOUND, 아카이브를 공유하지 않았거나 원본이 지워졌으면 ARCHIVE_NOT_FOUND. */
+    private Archive sharedArchiveOf(Long postId) {
+        Post post = postRepository.findById(postId)
+                .filter(p -> !p.isDeleted())
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        Archive original = post.getSharedArchive();
+        if (original == null) {
+            throw new BusinessException(ErrorCode.ARCHIVE_NOT_FOUND);
+        }
+        return original;
     }
 
     private Archive findArchive(Long archiveId) {

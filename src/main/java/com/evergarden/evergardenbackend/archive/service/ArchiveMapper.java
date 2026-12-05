@@ -5,6 +5,7 @@ import com.evergarden.evergardenbackend.archive.dto.ArchiveDetail;
 import com.evergarden.evergardenbackend.archive.dto.ArchiveItemResponse;
 import com.evergarden.evergardenbackend.archive.dto.ArchiveSummary;
 import com.evergarden.evergardenbackend.archive.dto.CollaboratorResponse;
+import com.evergarden.evergardenbackend.archive.dto.SharedArchivePreview;
 import com.evergarden.evergardenbackend.archive.entity.Archive;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveCollaborator;
 import com.evergarden.evergardenbackend.archive.entity.ArchiveDecoration;
@@ -50,6 +51,26 @@ public class ArchiveMapper {
                 archive.getCreatedAt(), itemResponses, collaboratorResponses,
                 archive.getOriginArchive() != null ? archive.getOriginArchive().getId() : null,
                 archive.getLayoutTemplate(), decorationResponses);
+    }
+
+    /**
+     * 게시물에 공유된 아카이브를 남이 볼 때(COMM-03). 보는 사람 역할 · 참여자 목록은 담지 않고,
+     * 사진의 촬영 위치도 뺀다({@link MediaResponse#withoutLocation}).
+     */
+    public SharedArchivePreview toPreview(Archive archive, List<ArchiveItem> items,
+                                          List<ArchiveDecoration> decorations) {
+        return new SharedArchivePreview(
+                archive.getId(), archive.getTitle(), archive.getTheme(), archive.getDesignKey(),
+                coverImageUrl(archive), archive.getStartDate(), archive.getEndDate(), items.size(),
+                items.stream().map(item -> toPreviewItem(archive, item)).toList(),
+                archive.getLayoutTemplate(),
+                decorations.stream().map(this::toDecorationResponse).toList());
+    }
+
+    private ArchiveItemResponse toPreviewItem(Archive archive, ArchiveItem item) {
+        ArchiveItemResponse full = toItemResponse(archive, item);
+        return new ArchiveItemResponse(full.itemId(), full.media().withoutLocation(), full.sortOrder(),
+                full.layout(), full.caption(), full.isCover());
     }
 
     public ArchiveItemResponse toItemResponse(Archive archive, ArchiveItem item) {

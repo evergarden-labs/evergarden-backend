@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -141,6 +142,27 @@ class TripImportControllerTest {
                         .content("""
                                 {"startDate":"2026-05-01"}
                                 """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TRIP_NOT_FOUND"));
+    }
+
+    // ── 미리보기 (COMM-03) ───────────────────────────────────────
+
+    @Test
+    @DisplayName("GET /posts/{postId}/course는 게시물 ID로 미리보기를 준다")
+    void 미리보기() throws Exception {
+        given(tripImportService.previewCourse(5L)).willReturn(mock(TripDetail.class));
+
+        mvc.perform(get("/posts/5/course").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("미리보기도 공유된 코스가 없으면 404 TRIP_NOT_FOUND")
+    void 미리보기_공유코스_없음() throws Exception {
+        given(tripImportService.previewCourse(5L)).willThrow(new BusinessException(ErrorCode.TRIP_NOT_FOUND));
+
+        mvc.perform(get("/posts/5/course").header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("TRIP_NOT_FOUND"));
     }
