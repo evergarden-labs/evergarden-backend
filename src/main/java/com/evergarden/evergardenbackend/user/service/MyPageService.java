@@ -92,8 +92,8 @@ public class MyPageService {
                 garden.totalCount(),
                 (int) postRepository.countByAuthor_IdAndStatus(userId, PostStatus.ACTIVE),
                 (int) postRepository.sumLikeCountByAuthor(userId),
-                (int) timeCapsuleRepository.countByOwner_IdAndStatus(userId, TimeCapsuleStatus.SEALED),
-                (int) timeCapsuleRepository.countByOwner_IdAndStatus(userId, TimeCapsuleStatus.UNLOCKABLE));
+                (int) timeCapsuleRepository.countByOwner_IdAndStatusAndRecipientDeletedAtIsNull(userId, TimeCapsuleStatus.SEALED),
+                (int) timeCapsuleRepository.countByOwner_IdAndStatusAndRecipientDeletedAtIsNull(userId, TimeCapsuleStatus.UNLOCKABLE));
     }
 
     private User findUser(Long userId) {

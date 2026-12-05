@@ -523,7 +523,7 @@ class TimeCapsuleServiceTest {
     @DisplayName("반경 안에 들어오면 UNLOCKABLE로 바뀌고, 알림을 보내고, 결과에 담긴다")
     void 위치판정_반경안() {
         TimeCapsule capsule = locationCapsule(1L, 33.3617, 126.5292, 500);
-        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 USER_ID, UnlockType.LOCATION, com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.SEALED))
                 .willReturn(List.of(capsule));
 
@@ -540,7 +540,7 @@ class TimeCapsuleServiceTest {
     @DisplayName("반경 밖이면 상태가 안 바뀌고, 알림도 안 가고, 결과도 비어 있다")
     void 위치판정_반경밖() {
         TimeCapsule capsule = locationCapsule(1L, 33.3617, 126.5292, 100);
-        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 USER_ID, UnlockType.LOCATION, com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.SEALED))
                 .willReturn(List.of(capsule));
 
@@ -557,7 +557,7 @@ class TimeCapsuleServiceTest {
     void 위치판정_일부만만족() {
         TimeCapsule near = locationCapsule(1L, 33.3617, 126.5292, 500);
         TimeCapsule far = locationCapsule(2L, 37.5665, 126.9780, 100);
-        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 USER_ID, UnlockType.LOCATION, com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.SEALED))
                 .willReturn(List.of(near, far));
 
@@ -579,7 +579,7 @@ class TimeCapsuleServiceTest {
                 java.math.BigDecimal.valueOf(baseLat), java.math.BigDecimal.valueOf(baseLng),
                 java.math.BigDecimal.valueOf(targetLat), java.math.BigDecimal.valueOf(targetLng));
         TimeCapsule capsule = locationCapsule(1L, baseLat, baseLng, (int) exactDistance);
-        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 USER_ID, UnlockType.LOCATION, com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.SEALED))
                 .willReturn(List.of(capsule));
 
@@ -601,7 +601,7 @@ class TimeCapsuleServiceTest {
                 java.math.BigDecimal.valueOf(baseLat), java.math.BigDecimal.valueOf(baseLng),
                 java.math.BigDecimal.valueOf(targetLat), java.math.BigDecimal.valueOf(targetLng));
         TimeCapsule capsule = locationCapsule(1L, baseLat, baseLng, (int) exactDistance - 1);
-        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        given(timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 USER_ID, UnlockType.LOCATION, com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.SEALED))
                 .willReturn(List.of(capsule));
 
@@ -619,7 +619,7 @@ class TimeCapsuleServiceTest {
     void 날짜배치_정상() {
         TimeCapsule due1 = capsule(1L);
         TimeCapsule due2 = capsule(2L);
-        given(timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqual(
+        given(timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqualAndRecipientDeletedAtIsNull(
                 UnlockType.DATE, com.evergarden.evergardenbackend.timecapsule.entity.TimeCapsuleStatus.SEALED,
                 LocalDate.of(2026, 1, 1)))
                 .willReturn(List.of(due1, due2));
@@ -637,7 +637,7 @@ class TimeCapsuleServiceTest {
     @Test
     @DisplayName("대상이 없으면 0을 돌려주고 알림도 안 간다")
     void 날짜배치_대상없음() {
-        given(timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqual(
+        given(timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqualAndRecipientDeletedAtIsNull(
                 any(), any(), any())).willReturn(List.of());
 
         int count = timeCapsuleService.unlockDueDateCapsules(LocalDate.of(2026, 1, 1));
@@ -882,5 +882,23 @@ class TimeCapsuleServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TIME_CAPSULE_NOT_FOUND);
         // 받는 사람은 그대로 본다
         assertThat(timeCapsuleService.get(2L, 7L).title()).isEqualTo("편지");
+    }
+
+    @Test
+    @DisplayName("보낸 목록은 보낸 사람 기준 쿼리를 쓰고, 봉인 중이면 내용 · 썸네일 없이 받는 사람을 담는다")
+    void 보낸목록() {
+        User friend = friend(2L, "바다정원사");
+        TimeCapsule sent = TimeCapsule.sealUntilDate(author, friend, "편지", "비밀 내용", LocalDate.now().plusDays(10));
+        ReflectionTestUtils.setField(sent, "id", 7L);
+        given(timeCapsuleRepository.findAllSentBy(eq(USER_ID), org.mockito.ArgumentMatchers.isNull(),
+                eq(PageRequest.of(0, 21)))).willReturn(List.of(sent));
+
+        CursorPage<TimeCapsuleSummary> page = timeCapsuleService.listSent(USER_ID, null, 20);
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).recipient().nickname()).isEqualTo("바다정원사");
+        assertThat(page.items().get(0).thumbnailUrl()).isNull();
+        assertThat(page.meta().hasNext()).isFalse();
+        org.mockito.Mockito.verifyNoInteractions(timeCapsuleMediaRepository);
     }
 }

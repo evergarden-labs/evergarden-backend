@@ -162,6 +162,24 @@ public class TimeCapsuleService {
         return new CursorPage<>(summaries, meta);
     }
 
+    /**
+     * 내가 다른 사람에게 보낸 캡슐, 최신순. 봉인 중에는 제목 · 받는 사람 · 조건 · 상태만 보이고,
+     * 받는 사람이 연 뒤에야 첫 사진이 보인다(받은 목록과 같은 {@code toSummary()} 규칙).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<TimeCapsuleSummary> listSent(Long userId, String cursor, int size) {
+        Long cursorId = CursorCodec.decode(cursor);
+        List<TimeCapsule> fetched = timeCapsuleRepository.findAllSentBy(userId, cursorId, PageRequest.of(0, size + 1));
+
+        boolean hasNext = fetched.size() > size;
+        List<TimeCapsule> page = hasNext ? fetched.subList(0, size) : fetched;
+        List<TimeCapsuleSummary> summaries = page.stream().map(this::toSummary).toList();
+
+        CursorMeta meta = !hasNext ? CursorMeta.last()
+                : CursorMeta.of(CursorCodec.encode(page.get(page.size() - 1).getId()));
+        return new CursorPage<>(summaries, meta);
+    }
+
     /** 열어본 것만 최근에 연 순서로(TC-06). */
     @Transactional(readOnly = true)
     public CursorPage<TimeCapsuleSummary> listOpened(Long userId, String cursor, int size) {
@@ -200,7 +218,7 @@ public class TimeCapsuleService {
         BigDecimal currentLat = BigDecimal.valueOf(request.lat());
         BigDecimal currentLng = BigDecimal.valueOf(request.lng());
 
-        List<TimeCapsule> candidates = timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatus(
+        List<TimeCapsule> candidates = timeCapsuleRepository.findByOwner_IdAndUnlockTypeAndStatusAndRecipientDeletedAtIsNull(
                 userId, UnlockType.LOCATION, TimeCapsuleStatus.SEALED);
 
         List<TimeCapsuleSummary> newlyUnlockable = new ArrayList<>();
@@ -225,7 +243,7 @@ public class TimeCapsuleService {
      * @return 새로 {@code UNLOCKABLE}이 된 캡슐 수(스케줄러가 로그를 남기는 용도)
      */
     public int unlockDueDateCapsules(LocalDate today) {
-        List<TimeCapsule> due = timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqual(
+        List<TimeCapsule> due = timeCapsuleRepository.findByUnlockTypeAndStatusAndUnlockDateLessThanEqualAndRecipientDeletedAtIsNull(
                 UnlockType.DATE, TimeCapsuleStatus.SEALED, today);
         for (TimeCapsule capsule : due) {
             capsule.markUnlockable();

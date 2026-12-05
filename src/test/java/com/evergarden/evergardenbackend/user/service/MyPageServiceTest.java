@@ -68,8 +68,8 @@ class MyPageServiceTest {
         given(gardenService.getMyGarden(1L)).willReturn(new Garden(List.of(), 5, 40));
         given(postRepository.countByAuthor_IdAndStatus(1L, PostStatus.ACTIVE)).willReturn(7L);
         given(postRepository.sumLikeCountByAuthor(1L)).willReturn(120L);
-        given(timeCapsuleRepository.countByOwner_IdAndStatus(1L, TimeCapsuleStatus.SEALED)).willReturn(4L);
-        given(timeCapsuleRepository.countByOwner_IdAndStatus(1L, TimeCapsuleStatus.UNLOCKABLE)).willReturn(1L);
+        given(timeCapsuleRepository.countByOwner_IdAndStatusAndRecipientDeletedAtIsNull(1L, TimeCapsuleStatus.SEALED)).willReturn(4L);
+        given(timeCapsuleRepository.countByOwner_IdAndStatusAndRecipientDeletedAtIsNull(1L, TimeCapsuleStatus.UNLOCKABLE)).willReturn(1L);
 
         MyProfile result = service.getMyProfile(1L);
 
@@ -95,8 +95,8 @@ class MyPageServiceTest {
         given(gardenService.getMyGarden(1L)).willReturn(new Garden(List.of(), 0, 40));
         given(postRepository.countByAuthor_IdAndStatus(1L, PostStatus.ACTIVE)).willReturn(0L);
         given(postRepository.sumLikeCountByAuthor(1L)).willReturn(0L);
-        given(timeCapsuleRepository.countByOwner_IdAndStatus(1L, TimeCapsuleStatus.SEALED)).willReturn(0L);
-        given(timeCapsuleRepository.countByOwner_IdAndStatus(1L, TimeCapsuleStatus.UNLOCKABLE)).willReturn(0L);
+        given(timeCapsuleRepository.countByOwner_IdAndStatusAndRecipientDeletedAtIsNull(1L, TimeCapsuleStatus.SEALED)).willReturn(0L);
+        given(timeCapsuleRepository.countByOwner_IdAndStatusAndRecipientDeletedAtIsNull(1L, TimeCapsuleStatus.UNLOCKABLE)).willReturn(0L);
 
         MyStats stats = service.getMyProfile(1L).stats();
 

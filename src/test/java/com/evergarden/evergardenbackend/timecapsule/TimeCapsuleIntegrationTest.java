@@ -60,6 +60,7 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
     @Autowired TimeCapsuleMediaRepository timeCapsuleMediaRepository;
     @Autowired MediaRepository mediaRepository;
     @Autowired NotificationRepository notificationRepository;
+    @Autowired com.evergarden.evergardenbackend.timecapsule.service.TimeCapsuleService timeCapsuleService;
 
     @MockitoBean MediaStorageService storageService;
 
@@ -332,6 +333,95 @@ class TimeCapsuleIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.error.code").value("TIME_CAPSULE_NOT_FOUND"));
         mvc.perform(get("/time-capsules/" + capsuleId).header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("보낸 캡슐 목록: 다른 사람에게 보낸 것만 최신순으로 — 나에게 쓴 것 · 내가 지운 것 · 남이 나에게 보낸 것은 빠지고, 받는 사람이 지운 건 남는다")
+    void 보낸캡슐_목록() throws Exception {
+        User friend = userRepository.save(User.builder().nickname("바다정원사").build());
+        User other = userRepository.save(User.builder().nickname("숲정원사").build());
+        java.time.LocalDate later = java.time.LocalDate.now().plusDays(10);
+
+        TimeCapsule toFriend = timeCapsuleRepository.save(TimeCapsule.sealUntilDate(user, friend, "바다에게", "내용", later));
+        TimeCapsule toOther = TimeCapsule.sealUntilDate(user, other, "숲에게", "열린 내용", later);
+        toOther.open(LocalDateTime.now());
+        toOther.deleteForRecipient(LocalDateTime.now());
+        timeCapsuleRepository.save(toOther);
+        timeCapsuleRepository.save(TimeCapsule.sealUntilDate(user, user, "나에게", "내용", later));
+        TimeCapsule deleted = TimeCapsule.sealUntilDate(user, friend, "지운 것", "내용", later);
+        deleted.deleteForSender(LocalDateTime.now());
+        timeCapsuleRepository.save(deleted);
+        timeCapsuleRepository.saveAndFlush(TimeCapsule.sealUntilDate(friend, user, "받은 것", "내용", later));
+
+        MvcResult first = mvc.perform(get("/time-capsules/sent?size=1").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].capsuleId").value(toOther.getId()))
+                .andExpect(jsonPath("$.data[0].recipient.nickname").value("숲정원사"))
+                .andExpect(jsonPath("$.meta.hasNext").value(true))
+                .andReturn();
+        String cursor = jsonMapper.readTree(first.getResponse().getContentAsString()).path("meta").path("nextCursor").asString();
+
+        mvc.perform(get("/time-capsules/sent?size=1&cursor=" + cursor).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].capsuleId").value(toFriend.getId()))
+                .andExpect(jsonPath("$.data[0].title").value("바다에게"))
+                .andExpect(jsonPath("$.meta.hasNext").value(false));
+    }
+
+    @Test
+    @DisplayName("받는 사람이 지운 캡슐은 받은 목록 · 열어본 기록 · 마이페이지 개수에서 빠진다")
+    void 받는사람이_지운캡슐_목록에서_빠짐() throws Exception {
+        User friend = userRepository.save(User.builder().nickname("바다정원사").build());
+        java.time.LocalDate later = java.time.LocalDate.now().plusDays(10);
+        TimeCapsule kept = timeCapsuleRepository.save(TimeCapsule.sealUntilDate(friend, user, "남긴 것", "내용", later));
+        TimeCapsule sealedGone = TimeCapsule.sealUntilDate(friend, user, "지운 봉인", "내용", later);
+        sealedGone.deleteForRecipient(LocalDateTime.now());
+        timeCapsuleRepository.save(sealedGone);
+        TimeCapsule openedGone = TimeCapsule.sealUntilDate(friend, user, "지운 열린 것", "내용", later);
+        openedGone.open(LocalDateTime.now());
+        openedGone.deleteForRecipient(LocalDateTime.now());
+        timeCapsuleRepository.saveAndFlush(openedGone);
+
+        mvc.perform(get("/time-capsules").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].capsuleId").value(kept.getId()));
+        mvc.perform(get("/time-capsules/opened").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get("/users/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stats.sealedCapsuleCount").value(1));
+    }
+
+    @Test
+    @DisplayName("받는 사람이 지운 캡슐은 위치 판정 · 날짜 배치에서 열 수 있게 바뀌지 않고 알림도 없다")
+    void 받는사람이_지운캡슐_해제판정에서_빠짐() throws Exception {
+        User friend = userRepository.save(User.builder().nickname("바다정원사").build());
+        TimeCapsule place = TimeCapsule.sealAtPlace(friend, user, "한라산", "내용",
+                java.math.BigDecimal.valueOf(33.3617), java.math.BigDecimal.valueOf(126.5292), 500, "한라산");
+        place.deleteForRecipient(LocalDateTime.now());
+        timeCapsuleRepository.save(place);
+        TimeCapsule dated = TimeCapsule.sealUntilDate(friend, user, "날짜", "내용", java.time.LocalDate.now().minusDays(1));
+        dated.deleteForRecipient(LocalDateTime.now());
+        timeCapsuleRepository.saveAndFlush(dated);
+        long notificationsBefore = notificationRepository.count();
+
+        mvc.perform(post("/time-capsules/unlock-check")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"lat":33.3617,"lng":126.5292}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        timeCapsuleService.unlockDueDateCapsules(java.time.LocalDate.now());
+
+        assertThat(place.isUnlockable()).isFalse();
+        assertThat(dated.isUnlockable()).isFalse();
+        assertThat(notificationRepository.count()).isEqualTo(notificationsBefore);
     }
 
     private Long capsuleId(MvcResult result) throws Exception {

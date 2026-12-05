@@ -51,6 +51,15 @@ public class TimeCapsuleController {
         return ApiResponse.of(page.items(), page.meta());
     }
 
+    @GetMapping("/sent")
+    public ApiResponse<List<TimeCapsuleSummary>> listSent(
+            @AuthenticationPrincipal AuthPrincipal me,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        CursorPage<TimeCapsuleSummary> page = timeCapsuleService.listSent(me.userId(), cursor, size);
+        return ApiResponse.of(page.items(), page.meta());
+    }
+
     @PostMapping("/unlock-check")
     public ApiResponse<List<TimeCapsuleSummary>> checkLocationUnlock(
             @AuthenticationPrincipal AuthPrincipal me,
