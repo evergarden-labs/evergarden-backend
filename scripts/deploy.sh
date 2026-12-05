@@ -72,9 +72,12 @@ sed -i.bak "s/app-$ACTIVE:8080/app-$IDLE:8080/" Caddyfile
 rm -f Caddyfile.bak
 docker exec evergarden-caddy-prod caddy reload --config /etc/caddy/Caddyfile
 
-echo "7. 전환 확인 (실제 도메인 기준 최종 헬스체크)"
+echo "7. 전환 확인 (실제 도메인 기준 최종 헬스체크, 최대 5초 대기)"
+# 5번 단계와 같은 이유로 --max-time이 꼭 필요하다 — 없으면 도메인 쪽
+# 응답이 하나라도 안 오면 이 한 줄에서 영원히 멈춘다(실전에서 겪음,
+# 2026-12-05). 어느 쪽이든 실패하면 즉시 롤백되게 한다.
 sleep 2
-if ! curl -sf https://evergarden-api.space/actuator/health > /dev/null; then
+if ! curl -sf --max-time 5 https://evergarden-api.space/actuator/health > /dev/null; then
     echo "전환 후 헬스체크 실패 — Caddy를 app-$ACTIVE로 되돌립니다" >&2
     sed -i.bak "s/app-$IDLE:8080/app-$ACTIVE:8080/" Caddyfile
     rm -f Caddyfile.bak
