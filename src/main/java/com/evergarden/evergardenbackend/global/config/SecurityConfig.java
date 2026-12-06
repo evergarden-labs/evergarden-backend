@@ -54,6 +54,16 @@ public class SecurityConfig {
     /** 헬스체크. 인증 없이 떠 있는지부터 확인해야 하므로 토큰을 요구하지 않는다. */
     private static final String HEALTH = "/actuator/health";
 
+    /**
+     * 공동 편집 WebSocket 핸드셰이크(ADR-051). 인증은 HTTP 업그레이드가 아니라 STOMP CONNECT 프레임의
+     * {@code Authorization} 헤더로 한다 — {@code StompAuthChannelInterceptor}가 검증하고, 실패하면 연결을 끊는다
+     * ({@code docs/realtime-editing.md} 2.2절). 앱(URLSessionWebSocketTask)은 핸드셰이크에 토큰을 싣지 않으니
+     * 여기서 막으면 운영에서는 연결 자체가 401이 된다. 로컬은 dev-auth가 토큰 없는 요청을 devuser로 채워서
+     * 안 보였다(2026-12-06 운영에서 확인). 핸드셰이크만 통과해도 CONNECT 전에는 구독(SUBSCRIBE)도 ping도
+     * 받아 주지 않는다.
+     */
+    private static final String WEBSOCKET = "/ws";
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     private final JwtAccessDeniedHandler accessDeniedHandler;
@@ -74,6 +84,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(DOCS).permitAll()
                         .requestMatchers(HEALTH).permitAll()
+                        .requestMatchers(WEBSOCKET).permitAll()
                         .requestMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
                         // ADR-036 — 관리자 판별은 토큰의 역할 클레임으로 한다
                         .requestMatchers("/admin/**").hasRole(Role.ADMIN.name())

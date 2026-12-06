@@ -34,3 +34,12 @@ logging:
     root: INFO
     org.springframework.data.redis: WARN
     io.lettuce: WARN
+
+# 헬스체크
+# 공통 설정은 show-details: always라 운영에서도 인증 없이 디스크 용량 · 경로 · DB 종류가
+# 그대로 보였다(SecurityConfig가 /actuator/health를 열어 둔다, 2026-12-06 확인).
+# 운영은 UP/DOWN만 준다 — deploy.sh의 헬스체크는 상태 코드(curl -sf)만 보니 영향이 없다.
+management:
+  endpoint:
+    health:
+      show-details: never
