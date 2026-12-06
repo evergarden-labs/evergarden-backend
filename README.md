@@ -25,7 +25,7 @@
 에버가든은 이를 한곳에 모으고, **남이 그대로 가져다 쓸 수 있는 코스**로 구조화한다.
 개인의 주관적 기록에 한국관광 콘텐츠랩의 공신력 있는 관광 데이터를 붙여 정보의 빈틈을 메운다.
 
-이 저장소는 iOS 앱([evergarden-frontend](https://github.com/evergarden-labs/evergarden-frontend))과
+이 저장소는 iOS 앱([evergarden-ios](https://github.com/evergarden-labs/evergarden-ios))과
 관리자 웹([evergarden-admin](https://github.com/evergarden-labs/evergarden-admin))이 함께 쓰는 서버다.
 
 <br/>
