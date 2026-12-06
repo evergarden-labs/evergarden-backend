@@ -84,10 +84,8 @@ class ArchivePingRecoveryIntegrationTest extends IntegrationTest {
 
         WebSocketStompClient stompClient = new WebSocketStompClient(new StandardWebSocketClient());
 
-        // /ws 핸드셰이크(HTTP 업그레이드) 자체도 SecurityConfig의 anyRequest().authenticated()를
-        // 거치므로, STOMP CONNECT 프레임뿐 아니라 HTTP 핸드셰이크 헤더에도 넣어야 한다.
+        // 앱처럼 토큰은 STOMP CONNECT 프레임에만 싣는다 — 핸드셰이크(HTTP 업그레이드)엔 넣지 않는다
         WebSocketHttpHeaders handshakeHeaders = new WebSocketHttpHeaders();
-        handshakeHeaders.add("Authorization", "Bearer " + accessToken);
 
         StompHeaders connectHeaders = new StompHeaders();
         connectHeaders.add("Authorization", "Bearer " + accessToken);
