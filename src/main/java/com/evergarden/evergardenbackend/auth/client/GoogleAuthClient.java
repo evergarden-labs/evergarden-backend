@@ -39,8 +39,8 @@ public class GoogleAuthClient implements SocialAuthClient {
         }
 
         if (tokenInfo == null || tokenInfo.sub() == null
-                || !properties.clientId().equals(tokenInfo.aud())) {
-            // aud 불일치는 남의 앱용으로 발급된 토큰이라는 뜻 — 검증 실패와 같게 다룬다
+                || !properties.isOurClient(tokenInfo.aud())) {
+            // aud가 우리 앱(iOS · 안드로이드) 어디에도 없으면 남의 앱용으로 발급된 토큰 — 검증 실패와 같게 다룬다
             throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
         }
         return tokenInfo.sub();

@@ -1058,7 +1058,7 @@ ADR-010에 따라 서버는 앱이 보낸 소셜 액세스 토큰을 제공자 A
 
 | 제공자 | 부르는 엔드포인트 | 응답에서 확인하는 값 |
 |---|---|---|
-| 구글 | `GET /tokeninfo?access_token=...` | `aud`(우리 client-id와 일치) → `sub`(사용자 식별자) |
+| 구글 | `GET /tokeninfo?access_token=...` | `aud`(우리 client-id 중 하나와 일치, ADR-077) → `sub`(사용자 식별자) |
 | 카카오 | `GET /v1/user/access_token_info` (`Authorization: Bearer`) | `app_id`(우리 app-id와 일치) → `id`(사용자 식별자) |
 | 네이버 | `GET /v1/nid/me` (검증 전용 엔드포인트가 없음) | `resultcode == "00"`이면 유효 → `response.id`(사용자 식별자) |
 
@@ -1507,6 +1507,34 @@ null-허용 래퍼나 compact constructor가 필요 없습니다. 응답에는 �
 (`validateLayout`·`defaultLayout`, 신규 `nextDefaultPage`) /
 `ArchiveDecorationService.validateLayout` / `static/evergardenapi.yaml`
 `ArchiveLayout` / `docs/erd.md` `archive_items`·`archive_decorations`
+
+---
+
+### ADR-077 · 구글 클라이언트 ID는 여러 개를 받는다 (iOS · 안드로이드)
+
+구글 토큰의 `aud`를 클라이언트 ID **하나**와 비교하던 것을 **목록 중 하나**와 비교하도록
+바꿉니다. 목록은 기존 환경변수 `GOOGLE_CLIENT_ID`에 쉼표로 이어 적습니다
+(`설정 키는 oauth.google.client-ids`).
+
+```
+GOOGLE_CLIENT_ID=<iOS 클라이언트 ID>,<안드로이드 클라이언트 ID>
+```
+
+**이유** — 구글은 플랫폼마다 OAuth 클라이언트를 따로 만들고, 앱이 받은 액세스 토큰의
+`aud`는 그 플랫폼의 클라이언트 ID입니다. 안드로이드 앱을 붙이면 같은 사용자라도 `aud`가
+iOS와 달라 기존 비교로는 전부 거절됩니다. 카카오·네이버는 앱 하나의 키를 iOS·안드로이드가
+같이 쓰므로 바꿀 것이 없습니다.
+
+환경변수 이름을 새로 만들지 않은 것은 운영 서버의 `application.properties`에 값만
+덧붙이면 되게 하기 위해서입니다. ID가 하나뿐인 기존 값도 그대로 동작합니다.
+
+**지킨 것** — 쉼표 앞뒤 공백과 빈 칸(끝에 붙은 쉼표 등)은 버립니다. 남은 ID가 하나도
+없으면 기동을 실패시킵니다 — 구글 로그인이 조용히 전부 막히는 것보다 바로 죽는 편이
+낫습니다(운영 프로필에 기본값을 두지 않는 것과 같은 이유).
+
+**영향** — AUTH-01·AUTH-02 / `GoogleOAuthProperties`(`clientId` → `clientIds`, `isOurClient`) /
+`GoogleAuthClient` / `application.yml`·`application-dev.yml`·`application-test.yml`의
+`oauth.google.client-id` → `client-ids` / README 환경변수 설명
 
 ---
 
