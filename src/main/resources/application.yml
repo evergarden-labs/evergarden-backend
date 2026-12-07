@@ -92,7 +92,8 @@ jwt:
 oauth:
   google:
     token-info-uri: https://oauth2.googleapis.com/tokeninfo
-    client-id: ${GOOGLE_CLIENT_ID}      # 토큰의 aud가 우리 앱인지 확인하는 데 쓴다
+    # 토큰의 aud가 우리 앱인지 확인하는 데 쓴다. iOS · 안드로이드 클라이언트 ID를 쉼표로 이어 적는다(ADR-077)
+    client-ids: ${GOOGLE_CLIENT_ID}
   kakao:
     token-info-uri: https://kapi.kakao.com/v1/user/access_token_info
     app-id: ${KAKAO_APP_ID}             # 토큰의 app_id가 우리 앱인지 확인하는 데 쓴다

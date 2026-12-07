@@ -418,4 +418,11 @@ TOUR_API_SERVICE_KEY
 KAKAO_LOCAL_API_KEY
 ```
 
+`GOOGLE_CLIENT_ID`에는 iOS · 안드로이드 클라이언트 ID를 쉼표로 이어 적는다(ADR-077).
+구글은 플랫폼마다 클라이언트 ID가 달라서, 하나만 적으면 다른 쪽 앱의 구글 로그인이 거절된다.
+
+```properties
+GOOGLE_CLIENT_ID=<iOS 클라이언트 ID>,<안드로이드 클라이언트 ID>
+```
+
 AWS 자격증명은 넣지 않는다 — EC2 인스턴스 역할로 S3에 접근한다.

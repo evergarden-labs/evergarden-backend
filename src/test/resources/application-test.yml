@@ -34,7 +34,7 @@ storage:
 
 oauth:
   google:
-    client-id: test-client-id
+    client-ids: test-client-id
   kakao:
     app-id: test-app-id
 
