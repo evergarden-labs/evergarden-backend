@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.media.config.StorageProperties;
@@ -23,6 +24,7 @@ import com.evergarden.evergardenbackend.media.entity.Media;
 import com.evergarden.evergardenbackend.media.entity.MediaStatus;
 import com.evergarden.evergardenbackend.media.entity.MediaType;
 import com.evergarden.evergardenbackend.media.repository.MediaRepository;
+import com.evergarden.evergardenbackend.timecapsule.repository.TimeCapsuleMediaRepository;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import java.awt.image.BufferedImage;
@@ -30,6 +32,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +59,8 @@ class MediaServiceTest {
     private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final MediaStorageService storageService = mock(MediaStorageService.class);
+    private final ArchiveItemRepository archiveItemRepository = mock(ArchiveItemRepository.class);
+    private final TimeCapsuleMediaRepository timeCapsuleMediaRepository = mock(TimeCapsuleMediaRepository.class);
 
     private final StorageProperties storageProperties = new StorageProperties(
             new StorageProperties.S3("bucket", "ap-northeast-2", 10, 60),
@@ -64,7 +69,8 @@ class MediaServiceTest {
     private final MediaService mediaService = new MediaService(
             mediaRepository, userRepository,
             new ContentTypePolicy(storageProperties), new MediaKeyGenerator(), storageService,
-            new ExifReader(), new ThumbnailGenerator(), storageProperties, new MediaMapper(storageService));
+            new ExifReader(), new ThumbnailGenerator(), storageProperties, new MediaMapper(storageService),
+            archiveItemRepository, timeCapsuleMediaRepository);
 
     private final AtomicLong nextId = new AtomicLong(100);
 
@@ -293,6 +299,92 @@ class MediaServiceTest {
         assertThat(media.getStatus()).isEqualTo(MediaStatus.READY);
         assertThat(media.getThumbnailKey()).isNull();
         assertThat(responses.get(0).thumbnailUrl()).isNull();
+    }
+
+    // ── delete ───────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("존재하지 않는 mediaId면 MEDIA_NOT_FOUND")
+    void 삭제_존재하지_않음() {
+        given(mediaRepository.findById(10L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> mediaService.delete(UPLOADER_ID, 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDIA_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("남이 올린 미디어면 NOT_RESOURCE_OWNER — S3를 건드리지 않는다")
+    void 삭제_소유자가_아니면_거절() {
+        Media media = pendingImage(10L, 2L);
+        given(mediaRepository.findById(10L)).willReturn(Optional.of(media));
+
+        assertThatThrownBy(() -> mediaService.delete(UPLOADER_ID, 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.NOT_RESOURCE_OWNER);
+        verify(storageService, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("아카이브에서 쓰이고 있으면 MEDIA_IN_USE — DB·S3 모두 그대로 둔다")
+    void 삭제_아카이브에서_사용중() {
+        Media media = pendingImage(10L, UPLOADER_ID);
+        given(mediaRepository.findById(10L)).willReturn(Optional.of(media));
+        given(archiveItemRepository.existsByMedia_Id(10L)).willReturn(true);
+
+        assertThatThrownBy(() -> mediaService.delete(UPLOADER_ID, 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDIA_IN_USE);
+        verify(mediaRepository, never()).delete(any());
+        verify(storageService, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("타임캡슐에서 쓰이고 있으면 MEDIA_IN_USE")
+    void 삭제_타임캡슐에서_사용중() {
+        Media media = pendingImage(10L, UPLOADER_ID);
+        given(mediaRepository.findById(10L)).willReturn(Optional.of(media));
+        given(timeCapsuleMediaRepository.existsByMedia_Id(10L)).willReturn(true);
+
+        assertThatThrownBy(() -> mediaService.delete(UPLOADER_ID, 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDIA_IN_USE);
+    }
+
+    @Test
+    @DisplayName("프로필 사진으로 쓰이고 있으면 MEDIA_IN_USE")
+    void 삭제_프로필_사진으로_사용중() {
+        Media media = pendingImage(10L, UPLOADER_ID);
+        given(mediaRepository.findById(10L)).willReturn(Optional.of(media));
+        given(userRepository.existsByProfileMedia_Id(10L)).willReturn(true);
+
+        assertThatThrownBy(() -> mediaService.delete(UPLOADER_ID, 10L))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.MEDIA_IN_USE);
+    }
+
+    @Test
+    @DisplayName("어디에도 쓰이지 않으면 원본·썸네일을 S3에서 지우고 DB 행도 지운다")
+    void 삭제_정상() {
+        Media media = pendingImage(10L, UPLOADER_ID);
+        media.complete("media/1/10_thumb.jpg", null, null, null, null, null);
+        given(mediaRepository.findById(10L)).willReturn(Optional.of(media));
+
+        mediaService.delete(UPLOADER_ID, 10L);
+
+        verify(storageService).delete(List.of(media.getStorageKey(), media.getThumbnailKey()));
+        verify(mediaRepository).delete(media);
+    }
+
+    @Test
+    @DisplayName("썸네일이 없으면(영상) 원본 키만 지운다")
+    void 삭제_썸네일_없음() {
+        Media media = pendingVideo(11L, UPLOADER_ID, 1920, 1080, 15000);
+        given(mediaRepository.findById(11L)).willReturn(Optional.of(media));
+
+        mediaService.delete(UPLOADER_ID, 11L);
+
+        verify(storageService).delete(List.of(media.getStorageKey()));
     }
 
     // ── 픽스처 ───────────────────────────────────────────────────

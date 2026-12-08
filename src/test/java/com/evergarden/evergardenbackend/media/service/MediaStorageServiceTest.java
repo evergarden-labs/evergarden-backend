@@ -5,16 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.evergarden.evergardenbackend.media.config.StorageProperties;
 import java.net.MalformedURLException;
 import java.net.URI;
+import java.util.List;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
@@ -88,5 +94,26 @@ class MediaStorageServiceTest {
         ((Consumer<PutObjectPresignRequest.Builder>) captor.getValue()).accept(builder);
 
         assertThat(builder.build().putObjectRequest().contentLength()).isEqualTo(12345L);
+    }
+
+    @Test
+    @DisplayName("빈 목록이면 S3를 부르지 않는다")
+    void 삭제_빈_목록() {
+        storageService.delete(List.of());
+
+        verify(s3Client, never()).deleteObjects(any(DeleteObjectsRequest.class));
+    }
+
+    @Test
+    @DisplayName("원본·썸네일 키를 한 번의 요청으로 지운다")
+    void 삭제_원본과_썸네일() {
+        storageService.delete(List.of("media/1/a.jpg", "media/1/a_thumb.jpg"));
+
+        ArgumentCaptor<DeleteObjectsRequest> captor = ArgumentCaptor.forClass(DeleteObjectsRequest.class);
+        verify(s3Client).deleteObjects(captor.capture());
+        assertThat(captor.getValue().bucket()).isEqualTo("bucket");
+        assertThat(captor.getValue().delete().objects())
+                .extracting(ObjectIdentifier::key)
+                .containsExactly("media/1/a.jpg", "media/1/a_thumb.jpg");
     }
 }

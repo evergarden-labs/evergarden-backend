@@ -1,5 +1,6 @@
 package com.evergarden.evergardenbackend.media.service;
 
+import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.media.config.StorageProperties;
@@ -9,6 +10,7 @@ import com.evergarden.evergardenbackend.media.dto.MediaUploadTicket;
 import com.evergarden.evergardenbackend.media.entity.Media;
 import com.evergarden.evergardenbackend.media.entity.MediaType;
 import com.evergarden.evergardenbackend.media.repository.MediaRepository;
+import com.evergarden.evergardenbackend.timecapsule.repository.TimeCapsuleMediaRepository;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
 import java.util.ArrayList;
@@ -36,6 +38,8 @@ public class MediaService {
     private final ThumbnailGenerator thumbnailGenerator;
     private final StorageProperties storageProperties;
     private final MediaMapper mediaMapper;
+    private final ArchiveItemRepository archiveItemRepository;
+    private final TimeCapsuleMediaRepository timeCapsuleMediaRepository;
 
     /** {@code POST /media/upload-urls} (ARCH 이전 단계 — 실제 업로드는 앱이 S3로 직접 한다). */
     public List<MediaUploadTicket> issueUploadUrls(Long userId, List<MediaUploadRequest> files) {
@@ -125,6 +129,39 @@ public class MediaService {
         }
 
         return targets.stream().map(mediaMapper::toResponse).toList();
+    }
+
+    /**
+     * {@code DELETE /media/{mediaId}}(MEDIA-02).
+     *
+     * <p>아카이브·타임캡슐·프로필 사진 중 어디에서도 쓰이지 않을 때만 지운다 — 같은
+     * 사진을 여러 곳에 걸쳐 쓸 수 있어서(ADR-056), 한 곳에서 뺐다고 다른 곳에서
+     * 보던 사진이 깨지면 안 된다. S3 객체를 먼저 지우고 DB 행을 지운다 — 반대 순서면
+     * DB 삭제가 먼저 성공하고 S3 삭제가 실패했을 때 고아 객체가 그대로 남는다.
+     */
+    public void delete(Long userId, Long mediaId) {
+        Media media = mediaRepository.findById(mediaId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEDIA_NOT_FOUND));
+        if (!media.isUploadedBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_RESOURCE_OWNER);
+        }
+        if (isInUse(mediaId)) {
+            throw new BusinessException(ErrorCode.MEDIA_IN_USE);
+        }
+
+        List<String> keys = new ArrayList<>();
+        keys.add(media.getStorageKey());
+        if (media.getThumbnailKey() != null) {
+            keys.add(media.getThumbnailKey());
+        }
+        storageService.delete(keys);
+        mediaRepository.delete(media);
+    }
+
+    private boolean isInUse(Long mediaId) {
+        return archiveItemRepository.existsByMedia_Id(mediaId)
+                || timeCapsuleMediaRepository.existsByMedia_Id(mediaId)
+                || userRepository.existsByProfileMedia_Id(mediaId);
     }
 
     private void completeImage(Media media) {

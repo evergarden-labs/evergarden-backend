@@ -5,10 +5,14 @@ import java.time.Duration;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import java.util.List;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.Delete;
+import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -105,5 +109,22 @@ public class MediaStorageService {
                         .contentType(contentType)
                         .build(),
                 RequestBody.fromBytes(bytes));
+    }
+
+    /**
+     * 원본·썸네일을 한 번에 지운다(MEDIA-02). 이미 없는 키를 넣어도 S3는 성공으로
+     * 처리한다 — 호출하는 쪽에서 썸네일 유무를 가려 넘기지 않아도 된다.
+     */
+    public void delete(List<String> keys) {
+        if (keys.isEmpty()) {
+            return;
+        }
+        List<ObjectIdentifier> objects = keys.stream()
+                .map(key -> ObjectIdentifier.builder().key(key).build())
+                .toList();
+        s3Client.deleteObjects(DeleteObjectsRequest.builder()
+                .bucket(storageProperties.s3().bucket())
+                .delete(Delete.builder().objects(objects).build())
+                .build());
     }
 }

@@ -10,4 +10,7 @@ public interface ArchiveItemRepository extends JpaRepository<ArchiveItem, Long> 
     List<ArchiveItem> findByArchiveOrderBySortOrderAsc(Archive archive);
 
     long countByArchive(Archive archive);
+
+    /** 미디어 삭제(MEDIA-02) 전에 아카이브에서 쓰이고 있는지 확인한다. */
+    boolean existsByMedia_Id(Long mediaId);
 }
