@@ -146,6 +146,9 @@ policy:
     block-threshold: 3                  # 유효 신고 누적 3회 → 차단
   withdrawal:
     restore-grace-days: 30              # 탈퇴 후 복구 가능 기간 (ADR-054)
+    # 유예가 끝난 탈퇴 회원 정리(ADR-054 · ADR-079) 시각. 로컬에서 바로 돌려 보려면
+    # POLICY_WITHDRAWAL_CLEANUPCRON="0 * * * * *" ./gradlew bootRun (매분)
+    cleanup-cron: "0 20 0 * * *"
   nearby-places:
     radius-meters: 5000                 # 주변 추천 반경 (ADR-042)
 
