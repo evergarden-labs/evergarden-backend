@@ -61,6 +61,7 @@ class AuthServiceTest {
     private final ArchiveCollaborationService archiveCollaborationService = mock(ArchiveCollaborationService.class);
     private final JwtTokenProvider tokenProvider = mock(JwtTokenProvider.class);
     private final RefreshTokenStore refreshTokenStore = mock(RefreshTokenStore.class);
+    private final WithdrawalDataPurger withdrawalDataPurger = mock(WithdrawalDataPurger.class);
     private final NicknameGenerator nicknameGenerator = mock(NicknameGenerator.class);
     private final SocialAuthClient googleClient = mock(SocialAuthClient.class);
 
@@ -75,7 +76,7 @@ class AuthServiceTest {
         authService = new AuthService(
                 socialAccountRepository, userRepository, sanctionRepository,
                 archiveCollaboratorRepository, archiveCollaborationService, tokenProvider,
-                refreshTokenStore, nicknameGenerator, List.of(googleClient), RESTORE_GRACE_DAYS);
+                refreshTokenStore, nicknameGenerator, List.of(googleClient), withdrawalDataPurger, RESTORE_GRACE_DAYS);
     }
 
     private User existingUser() {
@@ -483,7 +484,7 @@ class AuthServiceTest {
     // ── 탈퇴 유예 만료 익명화 배치 ────────────────────────────
 
     @Test
-    @DisplayName("유예가 끝난 탈퇴 회원은 소셜 연결을 끊고 닉네임·프로필을 익명화한다(ADR-054)")
+    @DisplayName("유예가 끝난 탈퇴 회원은 소셜 연결을 끊고 남긴 기록을 지우고 닉네임·프로필을 익명화한다(ADR-054 · ADR-079)")
     void 유예만료_익명화() {
         User user = existingUser();
         user.withdraw(LocalDateTime.now().minusDays(40));
@@ -497,6 +498,7 @@ class AuthServiceTest {
         assertThat(user.getNickname()).isEqualTo("탈퇴회원1");
         assertThat(user.getProfileMedia()).isNull();
         verify(socialAccountRepository).deleteByUser_Id(1L);
+        verify(withdrawalDataPurger).purge(1L);
         verify(userRepository).findByStatusAndWithdrawnAtLessThanEqual(UserStatus.WITHDRAWN, now.minusDays(RESTORE_GRACE_DAYS));
     }
 
@@ -510,5 +512,6 @@ class AuthServiceTest {
 
         assertThat(count).isEqualTo(0);
         verify(socialAccountRepository, never()).deleteByUser_Id(any());
+        verify(withdrawalDataPurger, never()).purge(any());
     }
 }

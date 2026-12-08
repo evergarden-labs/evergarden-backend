@@ -53,6 +53,7 @@ public class AuthService {
     private final RefreshTokenStore refreshTokenStore;
     private final NicknameGenerator nicknameGenerator;
     private final List<SocialAuthClient> socialAuthClients;
+    private final WithdrawalDataPurger withdrawalDataPurger;
     private final int restoreGraceDays;
 
     public AuthService(
@@ -65,6 +66,7 @@ public class AuthService {
             RefreshTokenStore refreshTokenStore,
             NicknameGenerator nicknameGenerator,
             List<SocialAuthClient> socialAuthClients,
+            WithdrawalDataPurger withdrawalDataPurger,
             @Value("${policy.withdrawal.restore-grace-days}") int restoreGraceDays) {
         this.socialAccountRepository = socialAccountRepository;
         this.userRepository = userRepository;
@@ -75,6 +77,7 @@ public class AuthService {
         this.refreshTokenStore = refreshTokenStore;
         this.nicknameGenerator = nicknameGenerator;
         this.socialAuthClients = socialAuthClients;
+        this.withdrawalDataPurger = withdrawalDataPurger;
         this.restoreGraceDays = restoreGraceDays;
     }
 
@@ -141,7 +144,7 @@ public class AuthService {
 
     /**
      * 회원 탈퇴(AUTH-04). 상태 전환·토큰 폐기·공동 편집 정리까지 한다(ADR-054).
-     * 게시물·댓글 등 장기 데이터 처리 정책은 범위 밖이다 — 기획·법무 결정 필요.
+     * 남긴 기록은 30일 유예가 끝나면 {@link #anonymizeExpiredWithdrawals}가 지운다(ADR-079).
      */
     public void withdraw(Long userId) {
         User user = userRepository.findById(userId)
@@ -152,7 +155,7 @@ public class AuthService {
     }
 
     /**
-     * 복구 유예가 끝난 탈퇴 회원을 익명화한다(ADR-054). 소셜 계정 연결을 끊어야
+     * 복구 유예가 끝난 탈퇴 회원을 익명화하고, 남긴 기록을 지운다(ADR-054 · ADR-079). 소셜 계정 연결을 끊어야
      * {@link #loginWithSocial}이 그 소셜 계정을 "처음 보는 계정"으로 다시 받아들인다 —
      * 끊지 않으면 {@link #checkLoginable}이 영원히 {@code USER_WITHDRAWN}을 던져
      * 같은 소셜 계정으로는 다시 가입할 길이 없어진다.
@@ -162,6 +165,7 @@ public class AuthService {
         List<User> expired = userRepository.findByStatusAndWithdrawnAtLessThanEqual(UserStatus.WITHDRAWN, cutoff);
         for (User user : expired) {
             socialAccountRepository.deleteByUser_Id(user.getId());
+            withdrawalDataPurger.purge(user.getId());
             user.anonymize();
         }
         return expired.size();
