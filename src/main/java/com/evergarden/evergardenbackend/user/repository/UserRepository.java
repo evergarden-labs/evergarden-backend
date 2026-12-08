@@ -17,6 +17,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByNickname(String nickname);
 
+    /** 미디어 삭제(MEDIA-02) 전에 누군가의 프로필 사진으로 쓰이고 있는지 확인한다. */
+    boolean existsByProfileMedia_Id(Long mediaId);
+
     /** 대시보드의 {@code totalUserCount}(ADMIN-03) — 탈퇴한 회원은 뺀다. */
     long countByStatusNot(UserStatus status);
 

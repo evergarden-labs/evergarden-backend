@@ -80,6 +80,7 @@ public enum ErrorCode {
     CAPSULE_NOT_UNLOCKABLE(HttpStatus.CONFLICT, "아직 열 수 없는 타임캡슐입니다."),
     CAPSULE_ALREADY_OPENED(HttpStatus.CONFLICT, "이미 열어본 타임캡슐입니다."),
     REPORT_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 처리된 신고입니다."),
+    MEDIA_IN_USE(HttpStatus.CONFLICT, "사용 중인 사진 또는 영상은 삭제할 수 없습니다."),
 
     // ── 500 — 서버 오류 (COMMON-06) ──
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),

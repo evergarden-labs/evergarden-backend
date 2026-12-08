@@ -4,7 +4,9 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -101,5 +103,14 @@ class MediaControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
         verifyNoInteractions(mediaService);
+    }
+
+    @Test
+    @DisplayName("삭제는 로그인한 사용자 ID로 서비스에 위임한다")
+    void 삭제_정상_요청() throws Exception {
+        mvc.perform(delete("/media/10"))
+                .andExpect(status().isOk());
+
+        verify(mediaService).delete(1L, 10L);
     }
 }
