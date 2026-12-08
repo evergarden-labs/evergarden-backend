@@ -20,7 +20,8 @@ public class WithdrawalCleanupScheduler {
 
     private final AuthService authService;
 
-    @Scheduled(cron = "0 20 0 * * *", zone = "Asia/Seoul")
+    /** 시각은 {@code policy.withdrawal.cleanup-cron}. 로컬에서 바로 돌려 볼 때만 바꾼다(기본 매일 00:20). */
+    @Scheduled(cron = "${policy.withdrawal.cleanup-cron}", zone = "Asia/Seoul")
     public void anonymizeExpiredWithdrawals() {
         int count = authService.anonymizeExpiredWithdrawals(LocalDateTime.now());
         log.info("탈퇴 유예 만료 익명화 배치 완료 — {}건 처리", count);
