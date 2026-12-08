@@ -19,8 +19,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectsResponse;
+import software.amazon.awssdk.services.s3.model.DeletedObject;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
+import software.amazon.awssdk.services.s3.model.S3Error;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
@@ -107,6 +110,9 @@ class MediaStorageServiceTest {
     @Test
     @DisplayName("원본·썸네일 키를 한 번의 요청으로 지운다")
     void 삭제_원본과_썸네일() {
+        given(s3Client.deleteObjects(any(DeleteObjectsRequest.class)))
+                .willReturn(DeleteObjectsResponse.builder().build());
+
         storageService.delete(List.of("media/1/a.jpg", "media/1/a_thumb.jpg"));
 
         ArgumentCaptor<DeleteObjectsRequest> captor = ArgumentCaptor.forClass(DeleteObjectsRequest.class);
@@ -115,5 +121,19 @@ class MediaStorageServiceTest {
         assertThat(captor.getValue().delete().objects())
                 .extracting(ObjectIdentifier::key)
                 .containsExactly("media/1/a.jpg", "media/1/a_thumb.jpg");
+    }
+
+    @Test
+    @DisplayName("키 하나라도 S3가 못 지웠다고 답하면 예외를 던진다 — DB 행까지 지워 고아 객체가 남지 않게")
+    void 삭제_키별_실패() {
+        given(s3Client.deleteObjects(any(DeleteObjectsRequest.class)))
+                .willReturn(DeleteObjectsResponse.builder()
+                        .deleted(DeletedObject.builder().key("media/1/a_thumb.jpg").build())
+                        .errors(S3Error.builder().key("media/1/a.jpg").code("AccessDenied").build())
+                        .build());
+
+        assertThatThrownBy(() -> storageService.delete(List.of("media/1/a.jpg", "media/1/a_thumb.jpg")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("media/1/a.jpg(AccessDenied)");
     }
 }

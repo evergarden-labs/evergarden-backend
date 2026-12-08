@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.matches;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -374,6 +375,19 @@ class MediaServiceTest {
 
         verify(storageService).delete(List.of(media.getStorageKey(), media.getThumbnailKey()));
         verify(mediaRepository).delete(media);
+    }
+
+    @Test
+    @DisplayName("S3 삭제가 실패하면 DB 행을 남긴다 — 다시 시도할 수 있게")
+    void 삭제_S3_실패면_DB_유지() {
+        Media media = pendingImage(10L, UPLOADER_ID);
+        given(mediaRepository.findById(10L)).willReturn(Optional.of(media));
+        willThrow(new IllegalStateException("S3 객체 삭제 실패"))
+                .given(storageService).delete(anyList());
+
+        assertThatThrownBy(() -> mediaService.delete(UPLOADER_ID, 10L))
+                .isInstanceOf(IllegalStateException.class);
+        verify(mediaRepository, never()).delete(any());
     }
 
     @Test
