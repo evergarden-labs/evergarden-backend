@@ -6,10 +6,12 @@ import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import java.util.List;
+import java.util.stream.Collectors;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.Delete;
 import software.amazon.awssdk.services.s3.model.DeleteObjectsRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectsResponse;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
@@ -114,6 +116,11 @@ public class MediaStorageService {
     /**
      * 원본·썸네일을 한 번에 지운다(MEDIA-02). 이미 없는 키를 넣어도 S3는 성공으로
      * 처리한다 — 호출하는 쪽에서 썸네일 유무를 가려 넘기지 않아도 된다.
+     *
+     * <p><b>키별 실패는 예외가 아니라 응답의 {@code errors()}로 온다.</b> {@code DeleteObjects}는
+     * 요청 자체가 성공하면 200을 주고, 권한 없음({@code s3:DeleteObject} 누락) 같은 키별 실패를
+     * 본문에만 담는다. 이걸 보지 않으면 S3 파일은 남았는데 호출하는 쪽은 DB 행까지 지워서,
+     * 다시는 찾을 수 없는 고아 객체가 생긴다. 하나라도 실패하면 예외를 던져 DB 삭제를 막는다.
      */
     public void delete(List<String> keys) {
         if (keys.isEmpty()) {
@@ -122,9 +129,15 @@ public class MediaStorageService {
         List<ObjectIdentifier> objects = keys.stream()
                 .map(key -> ObjectIdentifier.builder().key(key).build())
                 .toList();
-        s3Client.deleteObjects(DeleteObjectsRequest.builder()
+        DeleteObjectsResponse response = s3Client.deleteObjects(DeleteObjectsRequest.builder()
                 .bucket(storageProperties.s3().bucket())
                 .delete(Delete.builder().objects(objects).build())
                 .build());
+        if (response != null && response.hasErrors() && !response.errors().isEmpty()) {
+            String failures = response.errors().stream()
+                    .map(error -> error.key() + "(" + error.code() + ")")
+                    .collect(Collectors.joining(", "));
+            throw new IllegalStateException("S3 객체 삭제 실패: " + failures);
+        }
     }
 }
