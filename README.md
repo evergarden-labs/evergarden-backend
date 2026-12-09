@@ -25,7 +25,8 @@
 에버가든은 이를 한곳에 모으고, **남이 그대로 가져다 쓸 수 있는 코스**로 구조화한다.
 개인의 주관적 기록에 한국관광 콘텐츠랩의 공신력 있는 관광 데이터를 붙여 정보의 빈틈을 메운다.
 
-이 저장소는 iOS 앱([evergarden-ios](https://github.com/evergarden-labs/evergarden-ios))과
+이 저장소는 iOS 앱([evergarden-ios](https://github.com/evergarden-labs/evergarden-ios)) ·
+안드로이드 앱([evergarden-android](https://github.com/evergarden-labs/evergarden-android)) ·
 관리자 웹([evergarden-admin](https://github.com/evergarden-labs/evergarden-admin))이 함께 쓰는 서버다.
 
 <br/>
@@ -48,6 +49,7 @@
 ```mermaid
 flowchart LR
     ios["📱 iOS 앱<br/>SwiftUI"]
+    android["🤖 안드로이드 앱<br/>Jetpack Compose"]
     web["🖥️ 관리자 웹<br/>React"]
 
     subgraph ec2["AWS EC2"]
@@ -61,10 +63,12 @@ flowchart LR
     rds[("RDS<br/>PostgreSQL 18")]
     s3[("S3<br/>사진 · 영상")]
     tour["한국관광 콘텐츠랩<br/>TourAPI"]
-    kakao["카카오 로컬"]
+    kakao["카카오 로컬 API<br/>주소 → 좌표<br/>(지역 중심점, 최초 1회)"]
+    kakaomap["카카오맵 SDK<br/>지도 표시"]
     social["구글 · 카카오 · 네이버<br/>토큰 검증"]
 
     ios -- "REST · STOMP" --> caddy
+    android -- "REST · STOMP" --> caddy
     web -- "admin.* /api/*" --> caddy
     caddy --> blue
     caddy -. "배포 때만" .-> green
@@ -73,6 +77,9 @@ flowchart LR
     blue --> rds
     blue -- "presigned URL 발급 ·<br/>EXIF · 썸네일" --> s3
     ios -- "presigned PUT / GET" --> s3
+    android -- "presigned PUT / GET" --> s3
+    ios -- "지도 타일" --> kakaomap
+    android -- "지도 타일" --> kakaomap
     blue --> tour
     blue --> kakao
     blue --> social
