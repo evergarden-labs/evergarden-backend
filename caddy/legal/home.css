@@ -1,0 +1,93 @@
+/* 소개 페이지(/) 전용. 색은 앱과 같은 크림 · 갈색 · 초록 */
+:root {
+  --cream: #FDF5EC;
+  --paper: #FFFDF8;
+  --line: #EADCCB;
+  --brown: #4A3426;
+  --brown-soft: #8A7462;
+  --green: #3F7A4A;
+  --green-tint: #E4F0DC;
+}
+
+body { background: var(--cream); }
+main.home { max-width: 960px; padding: 24px 20px 64px; }
+
+/* 맨 위 배너 (Play 스토어 그래픽 이미지) */
+.banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 24px;
+  border: 3px solid var(--brown);
+  box-shadow: 0 6px 0 var(--brown);
+}
+
+.intro { text-align: center; margin: 28px auto 8px; max-width: 620px; font-size: 1.05rem; }
+.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 0; }
+.badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 2px solid var(--brown);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--brown);
+}
+.badge.soon { background: var(--green-tint); border-color: var(--green); color: var(--green); }
+
+/* 휴대폰 화면 사진 */
+.shots {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+  margin: 24px 0 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 4px 4px 12px;
+}
+.shot { flex: 0 0 auto; margin: 0; text-align: center; scroll-snap-align: center; }
+.shot img {
+  display: block;
+  width: 210px;
+  height: auto;
+  border-radius: 22px;
+  border: 3px solid var(--brown);
+  box-shadow: 0 5px 0 var(--brown);
+  background: var(--paper);
+}
+.shot figcaption { margin-top: 10px; font-weight: 700; font-size: 0.92rem; color: var(--brown); }
+.shots.small .shot img { width: 160px; border-radius: 18px; }
+.shots.hero .shot:nth-child(2) img { width: 230px; }
+
+/* 기능 하나씩 */
+.feature {
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 28px;
+  padding: 26px 24px 18px;
+  margin: 28px 0;
+}
+.feature h2 { border: 0; margin: 0 0 4px; padding: 0; font-size: 1.35rem; }
+.feature .en { color: var(--brown-soft); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; margin: 0 0 10px; }
+.feature ul { margin: 0 auto; max-width: 640px; }
+
+/* 아래쪽 정보 */
+.info { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 32px 0 0; }
+.info .box { margin: 0; }
+.info h3 { margin: 0 0 6px; }
+.links { list-style: none; padding: 0; margin: 0; }
+.links li { margin: 4px 0; }
+
+footer { text-align: center; }
+footer details { margin-top: 10px; text-align: left; font-size: 0.8rem; }
+footer summary { cursor: pointer; text-align: center; }
+
+/* 폰에서는 사진 줄을 옆으로 넘겨 봐요 */
+@media (max-width: 720px) {
+  .shots { justify-content: flex-start; }
+  .shot img { width: 190px; }
+  .shots.hero .shot:nth-child(2) img { width: 190px; }
+  .feature { padding: 22px 16px 14px; }
+  .info { grid-template-columns: 1fr; }
+}
