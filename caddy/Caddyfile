@@ -19,13 +19,15 @@
 import active-upstream.caddy
 
 evergarden-api.space {
-	# 개인정보 처리방침 · 계정 삭제 안내 (Play Console · App Store에 적는 주소).
+	# 소개 페이지(맨 앞 주소 /) · 개인정보 처리방침 · 계정 삭제 안내 (Play Console · App Store ·
+	# 구글 OAuth 브랜딩에 적는 주소). 맨 앞 주소는 앱(API)이 쓰지 않아 401만 돌려주던 자리다.
 	# 이 폴더(caddy/)가 통째로 /etc/caddy에 마운트되니 legal/ 안의 파일을 그대로 준다 —
 	# 문구만 고친 거라면 서버 git pull만으로 바로 반영된다. root를 legal/로 좁혀
 	# 같은 폴더의 Caddyfile 같은 설정 파일은 밖으로 나가지 않게 한다.
-	@legal path /privacy /account-deletion /legal/*
+	@legal path / /privacy /account-deletion /legal/*
 	handle @legal {
 		root * /etc/caddy/legal
+		rewrite / /index.html
 		rewrite /privacy /privacy.html
 		rewrite /account-deletion /account-deletion.html
 		uri strip_prefix /legal
