@@ -7,7 +7,10 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.evergarden.evergardenbackend.place.client.dto.Coordinate;
+import com.evergarden.evergardenbackend.place.client.dto.KakaoAddressResponse;
+import com.evergarden.evergardenbackend.place.client.dto.KakaoKeywordResponse;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -55,5 +58,41 @@ class KakaoLocalClientTest {
         Optional<Coordinate> coordinate = client.searchAddress("존재하지않는주소일까");
 
         assertThat(coordinate).isEmpty();
+    }
+
+    @Test
+    @DisplayName("키워드 검색은 기준 좌표가 있으면 x=경도, y=위도로 넘기고 이름 · 주소 · 분류를 읽는다")
+    void 키워드검색() {
+        mockServer.expect(requestTo(containsString("/search/keyword.json")))
+                .andExpect(requestTo(containsString("y=37.5")))
+                .andExpect(requestTo(containsString("x=127.0")))
+                .andExpect(header("Authorization", "KakaoAK test-rest-api-key"))
+                .andRespond(withSuccess("""
+                        {"documents":[{"place_name":"래미안 아파트","address_name":"서울 강남구 역삼동 1",
+                          "road_address_name":"서울 강남구 테헤란로 1","category_name":"부동산 > 주거시설 > 아파트",
+                          "x":"127.01","y":"37.51"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<KakaoKeywordResponse.Document> docs = client.searchKeyword("래미안", 37.5, 127.0, 15);
+
+        assertThat(docs).singleElement().satisfies(doc -> {
+            assertThat(doc.placeName()).isEqualTo("래미안 아파트");
+            assertThat(doc.roadAddressName()).isEqualTo("서울 강남구 테헤란로 1");
+            assertThat(doc.categoryName()).endsWith("아파트");
+            assertThat(doc.y()).isEqualTo("37.51");
+        });
+    }
+
+    @Test
+    @DisplayName("주소 검색은 주소 이름과 좌표를 읽는다")
+    void 주소검색() {
+        mockServer.expect(requestTo(containsString("/search/address.json")))
+                .andRespond(withSuccess("""
+                        {"documents":[{"address_name":"서울 강남구 테헤란로 123","x":"127.03","y":"37.50"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<KakaoAddressResponse.Document> docs = client.searchAddresses("테헤란로 123", 15);
+
+        assertThat(docs).singleElement().satisfies(doc -> assertThat(doc.addressName()).isEqualTo("서울 강남구 테헤란로 123"));
     }
 }

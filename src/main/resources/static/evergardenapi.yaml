@@ -1325,6 +1325,56 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /places/local-search:
+    get:
+      tags: [장소]
+      operationId: searchLocalPlaces
+      summary: 생활 장소 찾기 (타임캡슐 열릴 장소)
+      x-user-stories: [TC-01]
+      description: |
+        카카오 로컬 키워드 검색으로 아파트 · 학교 · 가게 같은 생활 장소를 찾습니다 (카카오맵 검색과 같은 결과).
+        키워드 결과가 없으면 주소("테헤란로 123")로 다시 찾습니다. 결과는 저장하지 않고 최대 15개를 돌려줍니다.
+        `/places/search`(관광지 목록)와 달리 관광공사에 없는 곳도 나옵니다.
+      parameters:
+        - name: query
+          in: query
+          required: true
+          description: 장소 이름이나 주소
+          schema: { type: string, minLength: 1, maxLength: 50 }
+        - name: lat
+          in: query
+          required: false
+          description: 기준 위도 — 있으면 가까운 곳을 먼저 (lng와 함께)
+          schema: { type: number, format: double }
+        - name: lng
+          in: query
+          required: false
+          description: 기준 경도
+          schema: { type: number, format: double }
+      responses:
+        '200':
+          description: 검색 성공 (없으면 빈 배열)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/LocalPlace' }
+        '400':
+          description: |
+            `INVALID_REQUEST` — 검색어가 비었거나 50자 초과, 좌표 범위 밖
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: |
+            `PLACE_SEARCH_UNAVAILABLE` — 카카오 로컬이 응답하지 않음
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
   /places/{placeId}:
     get:
       tags: [장소]
@@ -5558,6 +5608,17 @@ components:
           description: 법정동 코드 원본 — lDongRegnCd 또는 lDongRegnCd+lDongSignguCd(ADR-004)
         name: { type: string }
         level: { type: string, enum: [SIDO, SIGUNGU] }
+
+    LocalPlace:
+      type: object
+      description: 카카오 로컬로 찾은 생활 장소
+      required: [name, address, lat, lng]
+      properties:
+        name: { type: string, description: '장소 이름. 주소로 찾았으면 주소', example: '래미안 아파트' }
+        address: { type: string, description: '도로명 주소, 없으면 지번', example: '서울 강남구 테헤란로 1' }
+        category: { type: string, nullable: true, description: '카카오 분류 마지막 단계', example: '아파트' }
+        lat: { type: number, format: double }
+        lng: { type: number, format: double }
 
     PlaceSummary:
       type: object

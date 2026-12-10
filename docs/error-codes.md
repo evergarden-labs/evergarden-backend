@@ -203,6 +203,7 @@
 |---|---|---|---|---|
 | `INTERNAL_ERROR` | `500` | 예기치 않은 서버 오류 | COMMON-06 | 상세 내용을 노출하지 않음 |
 | `TOUR_API_UNAVAILABLE` | `503` | 콘텐츠랩 API 장애·호출 한도 초과 | PLAN-06/07/08, MAP-03 | [결정 A] |
+| `PLACE_SEARCH_UNAVAILABLE` | `503` | 카카오 로컬 장소 검색 장애·호출 한도 초과 | TC-01 | [결정 A] · 앱은 지도에서 직접 고르기로 안내 |
 
 > **AI 자동 배치는 외부 서비스를 쓰지 않습니다.**
 > 좌표 기반 자체 계산으로 확정되어(ADR-032) 관련 오류 코드를 두지 않았습니다.
@@ -236,11 +237,11 @@
 
 | 코드 | 관련 결정 |
 |---|---|
-| `TOUR_API_UNAVAILABLE` | ADR-013 (외부 API 장애는 `503`) |
+| `TOUR_API_UNAVAILABLE` · `PLACE_SEARCH_UNAVAILABLE` | ADR-013 (외부 API 장애는 `503`) |
 | `MEDIA_TOO_LARGE` · `INVALID_MEDIA_FORMAT` | ADR-014 (`413`·`415` 미사용) · ADR-015 (상한값) |
 | `LOCATION_ACCURACY_TOO_LOW` | ADR-016 (임계값 100m) |
 | `COLLABORATION_CLOSED` | ADR-017 (종료 후 조회 허용) |
 | `409` 계열 전반 | ADR-006 (중복은 DB 제약으로 차단) |
 | `NICKNAME_DUPLICATED` | ADR-025 (닉네임 중복 비허용, `users.nickname` UNIQUE) · ADR-069 (사전 확인은 미리보기일 뿐 보장이 아님) |
 
-**총 58개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 16 · 409: 15 · 500·503: 2
+**총 59개 코드** — 400: 12 · 401: 6 · 403: 7 · 404: 16 · 409: 15 · 500·503: 3

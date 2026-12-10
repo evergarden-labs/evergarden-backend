@@ -18,6 +18,8 @@ import com.evergarden.evergardenbackend.global.security.JwtTokenProvider;
 import com.evergarden.evergardenbackend.global.security.Role;
 import com.evergarden.evergardenbackend.global.security.SecurityErrorResponder;
 import com.evergarden.evergardenbackend.place.dto.PlaceDetail;
+import com.evergarden.evergardenbackend.place.dto.LocalPlace;
+import com.evergarden.evergardenbackend.place.service.LocalPlaceSearchService;
 import com.evergarden.evergardenbackend.place.service.PlaceQueryService;
 import com.evergarden.evergardenbackend.user.entity.User;
 import com.evergarden.evergardenbackend.user.repository.UserRepository;
@@ -49,6 +51,7 @@ class PlaceControllerTest {
     @Autowired JwtTokenProvider tokenProvider;
     @MockitoBean UserRepository userRepository;
     @MockitoBean PlaceQueryService placeQueryService;
+    @MockitoBean LocalPlaceSearchService localPlaceSearchService;
 
     String accessToken;
 
@@ -104,6 +107,42 @@ class PlaceControllerTest {
                         .header("Authorization", "Bearer " + accessToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray());
+    }
+
+    // ── 생활 장소 찾기 (카카오) ─────────────────────────────
+
+    @Test
+    @DisplayName("생활 장소 찾기는 이름 · 주소 · 좌표 목록을 돌려준다")
+    void 생활장소_정상() throws Exception {
+        given(localPlaceSearchService.search("래미안", 37.5, 127.0)).willReturn(java.util.List.of(
+                new LocalPlace("래미안 아파트", "서울 강남구 테헤란로 1", "아파트", 37.51, 127.01)));
+
+        mvc.perform(get("/places/local-search").param("query", "래미안").param("lat", "37.5").param("lng", "127.0")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].name").value("래미안 아파트"))
+                .andExpect(jsonPath("$.data[0].lat").value(37.51));
+    }
+
+    @Test
+    @DisplayName("생활 장소 찾기에 검색어가 비면 INVALID_REQUEST")
+    void 생활장소_검색어없음() throws Exception {
+        mvc.perform(get("/places/local-search").param("query", " ")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("카카오가 응답하지 않으면 503 PLACE_SEARCH_UNAVAILABLE")
+    void 생활장소_외부장애() throws Exception {
+        given(localPlaceSearchService.search("집", null, null))
+                .willThrow(new BusinessException(ErrorCode.PLACE_SEARCH_UNAVAILABLE));
+
+        mvc.perform(get("/places/local-search").param("query", "집")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error.code").value("PLACE_SEARCH_UNAVAILABLE"));
     }
 
     // ── 상세 조회 ─────────────────────────────────────────

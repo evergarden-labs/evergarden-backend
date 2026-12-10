@@ -86,7 +86,8 @@ public enum ErrorCode {
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
 
     // ── 503 — 외부 서비스 장애 (ADR-013) ──
-    TOUR_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "관광 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    TOUR_API_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "관광 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."),
+    PLACE_SEARCH_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지금은 장소를 찾을 수 없습니다. 지도를 눌러 직접 골라 주세요.");
 
     private final HttpStatus status;
     private final String message;
