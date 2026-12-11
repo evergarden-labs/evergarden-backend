@@ -6,6 +6,7 @@ import com.evergarden.evergardenbackend.community.dto.PostDetail;
 import com.evergarden.evergardenbackend.community.dto.PostSummary;
 import com.evergarden.evergardenbackend.community.entity.Post;
 import com.evergarden.evergardenbackend.community.entity.ShareType;
+import com.evergarden.evergardenbackend.media.dto.MediaResponse;
 import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.place.dto.RegionSummary;
 import com.evergarden.evergardenbackend.place.entity.Region;
@@ -31,12 +32,12 @@ public class PostMapper {
     }
 
     public PostDetail toDetail(Post post, List<Region> regions, String thumbnailUrl, boolean likedByMe,
-                               TripSummary sharedCourse, ArchiveSummary sharedArchive) {
+                               TripSummary sharedCourse, ArchiveSummary sharedArchive, List<MediaResponse> media) {
         return new PostDetail(
                 post.getId(), authorOf(post.getAuthor()), post.getContent(), thumbnailUrl,
                 post.getLikeCount(), post.getCommentCount(), likedByMe,
                 regions.stream().map(RegionSummary::of).toList(), post.getCreatedAt(),
-                post.getShareType(), sharedCourse, sharedArchive, deletedShare(post), post.getUpdatedAt());
+                post.getShareType(), sharedCourse, sharedArchive, deletedShare(post), post.getUpdatedAt(), media);
     }
 
     private Author authorOf(User user) {

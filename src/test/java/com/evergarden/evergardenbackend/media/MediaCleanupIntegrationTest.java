@@ -75,6 +75,28 @@ class MediaCleanupIntegrationTest extends IntegrationTest {
                 capsuleId, mediaId);
     }
 
+    private Long putInPost(Long mediaId) {
+        Long postId = jdbc.queryForObject("""
+                INSERT INTO posts (user_id, content, share_type) VALUES (?, '정리 테스트', 'ARCHIVE') RETURNING id
+                """, Long.class, userId);
+        jdbc.update("INSERT INTO post_media (post_id, media_id, sort_order) VALUES (?, ?, 1)", postId, mediaId);
+        return postId;
+    }
+
+    @Test
+    @DisplayName("게시물에 붙인 사진은 남기고, 게시물 행이 지워지면 다음 정리 때 지워진다 (ADR-080)")
+    void 게시물_사진() {
+        Long photo = media("media/t/post.jpg", null, "READY", 30);
+        Long postId = putInPost(photo);
+        cleanupService.deleteUnused();
+        assertThat(mediaRepository.existsById(photo)).isTrue();
+
+        jdbc.update("DELETE FROM posts WHERE id = ?", postId); // 탈퇴 정리(ADR-079)와 같은 행 삭제 — 연결은 CASCADE
+        cleanupService.deleteUnused();
+
+        assertThat(mediaRepository.existsById(photo)).isFalse();
+    }
+
     @Test
     @DisplayName("하루 넘게 아무 데도 안 쓴 것만 지우고, 아카이브 · 타임캡슐 · 프로필에 걸린 것과 막 올린 것은 남긴다")
     void 안_쓰는_것만_지운다() {

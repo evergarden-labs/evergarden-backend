@@ -1,6 +1,7 @@
 package com.evergarden.evergardenbackend.media.service;
 
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
+import com.evergarden.evergardenbackend.community.repository.PostMediaRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.media.config.StorageProperties;
@@ -40,6 +41,7 @@ public class MediaService {
     private final MediaMapper mediaMapper;
     private final ArchiveItemRepository archiveItemRepository;
     private final TimeCapsuleMediaRepository timeCapsuleMediaRepository;
+    private final PostMediaRepository postMediaRepository;
 
     /** {@code POST /media/upload-urls} (ARCH 이전 단계 — 실제 업로드는 앱이 S3로 직접 한다). */
     public List<MediaUploadTicket> issueUploadUrls(Long userId, List<MediaUploadRequest> files) {
@@ -161,6 +163,7 @@ public class MediaService {
     private boolean isInUse(Long mediaId) {
         return archiveItemRepository.existsByMedia_Id(mediaId)
                 || timeCapsuleMediaRepository.existsByMedia_Id(mediaId)
+                || postMediaRepository.existsByMedia_Id(mediaId)
                 || userRepository.existsByProfileMedia_Id(mediaId);
     }
 

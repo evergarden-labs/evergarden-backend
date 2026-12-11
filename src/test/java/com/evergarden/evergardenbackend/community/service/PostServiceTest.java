@@ -26,17 +26,24 @@ import com.evergarden.evergardenbackend.community.dto.PostUpdateRequest;
 import com.evergarden.evergardenbackend.community.entity.Post;
 import com.evergarden.evergardenbackend.community.entity.PostLike;
 import com.evergarden.evergardenbackend.community.entity.PostLikeId;
+import com.evergarden.evergardenbackend.community.entity.PostMedia;
 import com.evergarden.evergardenbackend.community.entity.PostRegion;
 import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.entity.RegionSource;
 import com.evergarden.evergardenbackend.community.entity.ShareType;
 import com.evergarden.evergardenbackend.community.repository.PostLikeRepository;
+import com.evergarden.evergardenbackend.community.repository.PostMediaRepository;
 import com.evergarden.evergardenbackend.community.repository.PostRegionRepository;
 import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.global.response.CursorPage;
 import com.evergarden.evergardenbackend.media.service.MediaMapper;
+import com.evergarden.evergardenbackend.media.dto.MediaResponse;
+import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.entity.MediaStatus;
+import com.evergarden.evergardenbackend.media.entity.MediaType;
+import com.evergarden.evergardenbackend.media.repository.MediaRepository;
 import com.evergarden.evergardenbackend.place.entity.Place;
 import com.evergarden.evergardenbackend.place.entity.Region;
 import com.evergarden.evergardenbackend.place.entity.RegionLevel;
@@ -71,6 +78,8 @@ class PostServiceTest {
     private final PostRepository postRepository = mock(PostRepository.class);
     private final PostRegionRepository postRegionRepository = mock(PostRegionRepository.class);
     private final PostLikeRepository postLikeRepository = mock(PostLikeRepository.class);
+    private final PostMediaRepository postMediaRepository = mock(PostMediaRepository.class);
+    private final MediaRepository mediaRepository = mock(MediaRepository.class);
     private final TripRepository tripRepository = mock(TripRepository.class);
     private final ArchiveRepository archiveRepository = mock(ArchiveRepository.class);
     private final TripRegionRepository tripRegionRepository = mock(TripRegionRepository.class);
@@ -87,7 +96,8 @@ class PostServiceTest {
     private final PostMapper postMapper = new PostMapper(mediaMapper);
 
     private final PostService postService = new PostService(
-            postRepository, postRegionRepository, postLikeRepository, tripRepository, archiveRepository,
+            postRepository, postRegionRepository, postLikeRepository, postMediaRepository, mediaRepository,
+            tripRepository, archiveRepository,
             tripRegionRepository, tripPlaceRepository, archiveItemRepository, regionRepository, userRepository,
             tripAccessGuard, archiveAccessGuard, postAccessGuard, tripMapper, archiveMapper, postMapper, mediaMapper);
 
@@ -135,7 +145,7 @@ class PostServiceTest {
     @Test
     @DisplayName("코스도 아카이브도 없으면 INVALID_SHARE_TARGET")
     void 공유대상_둘다없음() {
-        PostCreateRequest request = new PostCreateRequest("내용", null, null, null);
+        PostCreateRequest request = new PostCreateRequest("내용", null, null, null, null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -147,7 +157,7 @@ class PostServiceTest {
     @DisplayName("없는 코스를 공유하면 TRIP_NOT_FOUND")
     void 없는_코스() {
         given(tripRepository.findById(99L)).willReturn(Optional.empty());
-        PostCreateRequest request = new PostCreateRequest("내용", 99L, null, null);
+        PostCreateRequest request = new PostCreateRequest("내용", 99L, null, null, null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -161,7 +171,7 @@ class PostServiceTest {
         given(tripRepository.findById(10L)).willReturn(Optional.of(trip));
         doThrow(new BusinessException(ErrorCode.NOT_RESOURCE_OWNER))
                 .when(tripAccessGuard).checkOwner(trip, USER_ID);
-        PostCreateRequest request = new PostCreateRequest("내용", 10L, null, null);
+        PostCreateRequest request = new PostCreateRequest("내용", 10L, null, null, null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -172,7 +182,7 @@ class PostServiceTest {
     @DisplayName("없는 아카이브를 공유하면 ARCHIVE_NOT_FOUND")
     void 없는_아카이브() {
         given(archiveRepository.findById(99L)).willReturn(Optional.empty());
-        PostCreateRequest request = new PostCreateRequest("내용", null, 99L, List.of("11"));
+        PostCreateRequest request = new PostCreateRequest("내용", null, 99L, List.of("11"), null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -186,7 +196,7 @@ class PostServiceTest {
         given(archiveRepository.findById(20L)).willReturn(Optional.of(archive));
         doThrow(new BusinessException(ErrorCode.NOT_RESOURCE_OWNER))
                 .when(archiveAccessGuard).checkOwner(archive, USER_ID);
-        PostCreateRequest request = new PostCreateRequest("내용", null, 20L, List.of("11"));
+        PostCreateRequest request = new PostCreateRequest("내용", null, 20L, List.of("11"), null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -200,7 +210,7 @@ class PostServiceTest {
     void 아카이브만_지역없음() {
         Archive archive = archive(20L);
         given(archiveRepository.findById(20L)).willReturn(Optional.of(archive));
-        PostCreateRequest request = new PostCreateRequest("내용", null, 20L, List.of());
+        PostCreateRequest request = new PostCreateRequest("내용", null, 20L, List.of(), null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -213,7 +223,7 @@ class PostServiceTest {
         Archive archive = archive(20L);
         given(archiveRepository.findById(20L)).willReturn(Optional.of(archive));
         given(regionRepository.findById("99")).willReturn(Optional.empty());
-        PostCreateRequest request = new PostCreateRequest("내용", null, 20L, List.of("99"));
+        PostCreateRequest request = new PostCreateRequest("내용", null, 20L, List.of("99"), null);
 
         assertThatThrownBy(() -> postService.create(USER_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -233,7 +243,7 @@ class PostServiceTest {
                 tripPlace(trip, placeRegionSame), tripPlace(trip, placeRegionNew)));
         given(tripMapper.toSummary(any(), any(), any(), any())).willReturn(mock(com.evergarden.evergardenbackend.trip.dto.TripSummary.class));
 
-        PostCreateRequest request = new PostCreateRequest("코스 공유", 10L, null, null);
+        PostCreateRequest request = new PostCreateRequest("코스 공유", 10L, null, null, null);
         PostDetail result = postService.create(USER_ID, request);
 
         assertThat(result.regions()).extracting("code").containsExactlyInAnyOrder("11", "26");
@@ -257,7 +267,7 @@ class PostServiceTest {
         given(archiveMapper.toSummary(any(), anyInt(), any()))
                 .willReturn(mock(com.evergarden.evergardenbackend.archive.dto.ArchiveSummary.class));
 
-        PostCreateRequest request = new PostCreateRequest("아카이브 공유", null, 20L, List.of("11"));
+        PostCreateRequest request = new PostCreateRequest("아카이브 공유", null, 20L, List.of("11"), null);
         PostDetail result = postService.create(USER_ID, request);
 
         assertThat(result.shareType()).isEqualTo(ShareType.ARCHIVE);
@@ -283,12 +293,112 @@ class PostServiceTest {
         given(archiveMapper.toSummary(any(), anyInt(), any()))
                 .willReturn(mock(com.evergarden.evergardenbackend.archive.dto.ArchiveSummary.class));
 
-        PostCreateRequest request = new PostCreateRequest("둘 다 공유", 10L, 20L, null);
+        PostCreateRequest request = new PostCreateRequest("둘 다 공유", 10L, 20L, null, null);
         PostDetail result = postService.create(USER_ID, request);
 
         assertThat(result.shareType()).isEqualTo(ShareType.BOTH);
         assertThat(result.sharedCourse()).isNotNull();
         assertThat(result.sharedArchive()).isNotNull();
+    }
+
+    // ── 붙인 사진(ADR-080) ───────────────────────────────────
+
+    private Media media(Long id, Long uploaderId, MediaType type, MediaStatus status) {
+        Media media = Media.builder().uploader(user(uploaderId)).type(type)
+                .storageKey("key" + id).sizeBytes(1L).build();
+        ReflectionTestUtils.setField(media, "id", id);
+        ReflectionTestUtils.setField(media, "status", status);
+        return media;
+    }
+
+    private MediaResponse response(Long id, String thumbnailUrl) {
+        return new MediaResponse(id, MediaStatus.READY, MediaType.IMAGE, "https://s3/original" + id, thumbnailUrl,
+                100, 100, null, 1L, null, BigDecimal.ONE, BigDecimal.ONE, LocalDateTime.now());
+    }
+
+    /** 아카이브만 공유하는 기본 요청에 쓸 목을 깔아 둔다. */
+    private void givenArchiveShare() {
+        Archive archive = archive(20L);
+        given(archiveRepository.findById(20L)).willReturn(Optional.of(archive));
+        given(regionRepository.findById("11")).willReturn(Optional.of(region("11")));
+        given(archiveMapper.toSummary(any(), anyInt(), any()))
+                .willReturn(mock(com.evergarden.evergardenbackend.archive.dto.ArchiveSummary.class));
+    }
+
+    @Test
+    @DisplayName("사진을 붙이면 보낸 순서대로 1부터 저장하고, 중복은 한 장으로 본다")
+    void 사진_순서대로_저장() {
+        givenArchiveShare();
+        Media first = media(31L, USER_ID, MediaType.IMAGE, MediaStatus.READY);
+        Media second = media(32L, USER_ID, MediaType.IMAGE, MediaStatus.READY);
+        given(mediaRepository.findAllById(List.of(32L, 31L))).willReturn(List.of(first, second));
+
+        postService.create(USER_ID, new PostCreateRequest("사진 공유", null, 20L, List.of("11"), List.of(32L, 31L, 32L)));
+
+        ArgumentCaptor<List<PostMedia>> captor = ArgumentCaptor.forClass(List.class);
+        verify(postMediaRepository).saveAll(captor.capture());
+        assertThat(captor.getValue()).extracting(pm -> pm.getMedia().getId()).containsExactly(32L, 31L);
+        assertThat(captor.getValue()).extracting(PostMedia::getSortOrder).containsExactly((short) 1, (short) 2);
+    }
+
+    @Test
+    @DisplayName("남이 올렸거나 업로드가 안 끝난 사진은 MEDIA_NOT_FOUND")
+    void 사진_남의것_미완료() {
+        givenArchiveShare();
+        given(mediaRepository.findAllById(List.of(41L))).willReturn(List.of(media(41L, 2L, MediaType.IMAGE, MediaStatus.READY)));
+        given(mediaRepository.findAllById(List.of(42L))).willReturn(List.of(media(42L, USER_ID, MediaType.IMAGE, MediaStatus.PENDING)));
+
+        assertThatThrownBy(() -> postService.create(USER_ID, new PostCreateRequest("x", null, 20L, List.of("11"), List.of(41L))))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEDIA_NOT_FOUND);
+        assertThatThrownBy(() -> postService.create(USER_ID, new PostCreateRequest("x", null, 20L, List.of("11"), List.of(42L))))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEDIA_NOT_FOUND);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("영상은 붙일 수 없다 — INVALID_MEDIA_FORMAT")
+    void 사진_영상거절() {
+        givenArchiveShare();
+        given(mediaRepository.findAllById(List.of(51L))).willReturn(List.of(media(51L, USER_ID, MediaType.VIDEO, MediaStatus.READY)));
+
+        assertThatThrownBy(() -> postService.create(USER_ID, new PostCreateRequest("x", null, 20L, List.of("11"), List.of(51L))))
+                .isInstanceOf(BusinessException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_MEDIA_FORMAT);
+        verify(postRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("붙인 사진이 있으면 상세에 촬영 위치 없이 담기고, 첫 장 썸네일이 대표가 된다")
+    void 사진_상세_썸네일() {
+        givenArchiveShare();
+        Media photo = media(61L, USER_ID, MediaType.IMAGE, MediaStatus.READY);
+        given(mediaRepository.findAllById(List.of(61L))).willReturn(List.of(photo));
+        given(postMediaRepository.findByPostOrderBySortOrderAsc(any())).willAnswer(inv ->
+                List.of(new PostMedia(inv.getArgument(0), photo, (short) 1)));
+        given(mediaMapper.toResponse(photo)).willReturn(response(61L, "https://s3/thumb61"));
+
+        PostDetail result = postService.create(USER_ID, new PostCreateRequest("x", null, 20L, List.of("11"), List.of(61L)));
+
+        assertThat(result.thumbnailUrl()).isEqualTo("https://s3/thumb61");
+        assertThat(result.media()).singleElement().satisfies(m -> {
+            assertThat(m.mediaId()).isEqualTo(61L);
+            assertThat(m.lat()).isNull();
+            assertThat(m.lng()).isNull();
+        });
+    }
+
+    @Test
+    @DisplayName("사진을 안 붙이면 media는 빈 목록이고 썸네일은 예전처럼 아카이브·코스에서 고른다")
+    void 사진없음_예전썸네일() {
+        givenArchiveShare();
+
+        PostDetail result = postService.create(USER_ID, new PostCreateRequest("x", null, 20L, List.of("11"), null));
+
+        assertThat(result.media()).isEmpty();
+        assertThat(result.thumbnailUrl()).isNull();
+        verify(mediaRepository, never()).findAllById(any());
     }
 
     // ── 조회(COMM-03·17) ─────────────────────────────────────
