@@ -81,7 +81,7 @@
 | `REGION_REQUIRED` | 코스 없이 아카이브만 공유하면서 지역을 고르지 않음 | COMM-04 | |
 | `INVALID_UNLOCK_CONDITION` | 타임캡슐 해제 조건이 날짜·위치 중 하나로 정해지지 않음 | TC-01 | |
 | `RESTORE_PERIOD_EXPIRED` | 30일 복구 유예가 지난 계정을 복구하려 함 | AUTH-07 | ADR-054 |
-| `INVALID_MEDIA_FORMAT` | 허용하지 않는 파일 형식. 프로필 사진에 영상 `mediaId`를 지정해도 같은 코드(ADR-068) | MEDIA-01, ONB-01, MY-02 | 사진 JPEG·PNG·HEIC·WEBP / 영상 MP4·MOV |
+| `INVALID_MEDIA_FORMAT` | 허용하지 않는 파일 형식. 프로필 사진에 영상 `mediaId`를 지정해도 같은 코드(ADR-068) | MEDIA-01, ONB-01, MY-02, COMM-04 | 사진 JPEG·PNG·HEIC·WEBP / 영상 MP4·MOV |
 | `MEDIA_TOO_LARGE` | 파일 용량 초과 | MEDIA-01 | 사진 10MB · 영상 200MB(3분) · 1회 20개 |
 | `MEDIA_UPLOAD_INCOMPLETE` | 스토리지에 파일이 올라오지 않은 상태로 업로드 완료를 통보함 | MEDIA-01 | presigned URL 방식(ADR-023) |
 | `LOCATION_MISMATCH` | 보낸 좌표가 인증하려는 지역에 속하지 않음 | MAP-01, MAP-04 | |

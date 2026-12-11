@@ -3338,6 +3338,10 @@ paths:
         - 코스 없이 아카이브만 공유하면 `regionCodes`를 **직접 보내야** 합니다
 
         스냅샷이라 나중에 원본 코스를 고쳐도 이 게시물의 지역 피드 노출은 바뀌지 않습니다.
+
+        사진을 **직접 붙일 수 있습니다**(ADR-080) — `POST /media/upload-urls` · `/complete`로 먼저 올려
+        `READY`가 된 내 사진의 `mediaId`를 `mediaIds`에 최대 10개, 보여 줄 순서대로 보냅니다.
+        영상은 받지 않습니다. 붙인 사진은 등록 뒤에 바꿀 수 없습니다(공유 대상과 같음, ADR-045).
       requestBody:
         required: true
         content:
@@ -3357,7 +3361,8 @@ paths:
           description: |
             `INVALID_SHARE_TARGET` — 코스와 아카이브를 모두 지정하지 않음
             `REGION_REQUIRED` — 코스 없이 아카이브만 공유하면서 지역을 고르지 않음
-            `INVALID_REQUEST` — 본문 길이 위반 등
+            `INVALID_MEDIA_FORMAT` — `mediaIds`에 영상이 섞임
+            `INVALID_REQUEST` — 본문 길이 위반, 사진 10장 초과 등
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -3370,6 +3375,7 @@ paths:
         '404':
           description: |
             `TRIP_NOT_FOUND` · `ARCHIVE_NOT_FOUND` · `REGION_NOT_FOUND`
+            `MEDIA_NOT_FOUND` — 붙이려는 사진이 없거나, 업로드가 안 끝났거나, 내가 올린 것이 아님
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -6388,7 +6394,7 @@ components:
         thumbnailUrl:
           type: [string, 'null']
           format: uri
-          description: 공유한 아카이브의 대표 사진, 없으면 코스 첫 장소의 이미지
+          description: 게시물에 붙인 첫 사진, 없으면 공유한 아카이브의 대표 사진, 그것도 없으면 코스 첫 장소의 이미지(ADR-080)
         likeCount: { type: integer }
         commentCount: { type: integer, description: 대댓글을 포함한 수 }
         likedByMe: { type: boolean }
@@ -6422,6 +6428,12 @@ components:
                 앱은 이 값으로 "삭제된 기록입니다"를 표시합니다
               items: { type: string, enum: [COURSE, ARCHIVE] }
             updatedAt: { type: [string, 'null'], format: date-time }
+            media:
+              type: array
+              description: |
+                게시물에 직접 붙인 사진(ADR-080), 붙인 순서대로. 없으면 빈 배열입니다.
+                공개 게시물이라 촬영 위치(`lat` · `lng`)는 항상 `null`입니다
+              items: { $ref: '#/components/schemas/Media' }
 
     PostCreateRequest:
       type: object
@@ -6437,6 +6449,11 @@ components:
             코스를 공유하지 않을 때 **필수**입니다(COMM-04).
             코스를 공유하면 보내지 않아도 서버가 일정에서 자동으로 뽑습니다
           items: { type: string }
+        mediaIds:
+          type: array
+          maxItems: 10
+          description: '업로드를 마쳐 `READY` 상태가 된 내 **사진**의 식별자, 보여 줄 순서대로(ADR-080). 영상은 안 됩니다'
+          items: { type: integer, format: int64 }
 
     LikeResult:
       type: object

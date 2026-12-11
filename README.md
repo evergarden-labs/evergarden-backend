@@ -280,7 +280,7 @@ flowchart LR
 
 ## 🗂️ 데이터 모델
 
-테이블 26개 중 관계가 중요한 것만 추렸다. 컬럼까지 전부는 [`docs/erd.md`](docs/erd.md).
+테이블 27개 중 관계가 중요한 것만 추렸다. 컬럼까지 전부는 [`docs/erd.md`](docs/erd.md).
 
 ```mermaid
 erDiagram
@@ -393,9 +393,9 @@ Testcontainers가 PostgreSQL·Redis를 띄운다. 서비스 단위·컨트롤러
 | 문서 | 내용 |
 |---|---|
 | [`docs/user-stories.tsv`](docs/user-stories.tsv) | 유저 스토리 109개 — 무엇을 만드는가 |
-| [`docs/erd.md`](docs/erd.md) | 테이블 26개 — 데이터가 어떻게 생겼는가 |
+| [`docs/erd.md`](docs/erd.md) | 테이블 27개 — 데이터가 어떻게 생겼는가 |
 | [`docs/error-codes.md`](docs/error-codes.md) | 오류 코드 57개 — 실패하면 뭐라고 답하는가 |
-| [`docs/decisions.md`](docs/decisions.md) | ADR 76건 — **왜 그렇게 정했는가** |
+| [`docs/decisions.md`](docs/decisions.md) | ADR 80건 — **왜 그렇게 정했는가** |
 | [`docs/realtime-editing.md`](docs/realtime-editing.md) | 공동 편집 WebSocket 규격 (OpenAPI 밖) |
 | [`docs/place-data-sync.md`](docs/place-data-sync.md) | TourAPI·카카오 로컬 연동 규격 (OpenAPI 밖) |
 | [`evergardenapi.yaml`](src/main/resources/static/evergardenapi.yaml) | **API 정본** — 오퍼레이션 114개 |

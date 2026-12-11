@@ -16,11 +16,13 @@ import com.evergarden.evergardenbackend.community.dto.PostUpdateRequest;
 import com.evergarden.evergardenbackend.community.entity.Post;
 import com.evergarden.evergardenbackend.community.entity.PostLike;
 import com.evergarden.evergardenbackend.community.entity.PostLikeId;
+import com.evergarden.evergardenbackend.community.entity.PostMedia;
 import com.evergarden.evergardenbackend.community.entity.PostRegion;
 import com.evergarden.evergardenbackend.community.entity.PostStatus;
 import com.evergarden.evergardenbackend.community.entity.RegionSource;
 import com.evergarden.evergardenbackend.community.entity.ShareType;
 import com.evergarden.evergardenbackend.community.repository.PostLikeRepository;
+import com.evergarden.evergardenbackend.community.repository.PostMediaRepository;
 import com.evergarden.evergardenbackend.community.repository.PostRegionRepository;
 import com.evergarden.evergardenbackend.community.repository.PostRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
@@ -29,6 +31,9 @@ import com.evergarden.evergardenbackend.global.response.CursorMeta;
 import com.evergarden.evergardenbackend.global.response.CursorPage;
 import com.evergarden.evergardenbackend.global.util.CursorCodec;
 import com.evergarden.evergardenbackend.media.dto.MediaResponse;
+import com.evergarden.evergardenbackend.media.entity.Media;
+import com.evergarden.evergardenbackend.media.entity.MediaType;
+import com.evergarden.evergardenbackend.media.repository.MediaRepository;
 import com.evergarden.evergardenbackend.media.service.MediaMapper;
 import com.evergarden.evergardenbackend.place.entity.Region;
 import com.evergarden.evergardenbackend.place.repository.RegionRepository;
@@ -50,6 +55,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -67,6 +73,8 @@ public class PostService {
     private final PostRepository postRepository;
     private final PostRegionRepository postRegionRepository;
     private final PostLikeRepository postLikeRepository;
+    private final PostMediaRepository postMediaRepository;
+    private final MediaRepository mediaRepository;
     private final TripRepository tripRepository;
     private final ArchiveRepository archiveRepository;
     private final TripRegionRepository tripRegionRepository;
@@ -111,6 +119,7 @@ public class PostService {
         }
 
         List<Region> regions = resolveRegions(trip, tripPlaces, request.regionCodes());
+        List<Media> photos = resolvePhotos(userId, request.mediaIds());
 
         Post post = Post.builder()
                 .author(userRepository.getReferenceById(userId))
@@ -123,6 +132,12 @@ public class PostService {
 
         RegionSource source = trip != null ? RegionSource.COURSE : RegionSource.MANUAL;
         postRegionRepository.saveAll(regions.stream().map(region -> new PostRegion(post, region, source)).toList());
+
+        List<PostMedia> items = new ArrayList<>();
+        for (int i = 0; i < photos.size(); i++) {
+            items.add(new PostMedia(post, photos.get(i), (short) (i + 1)));
+        }
+        postMediaRepository.saveAll(items);
 
         return toDetail(post, regions, trip, tripPlaces, archive, userId);
     }
@@ -344,8 +359,14 @@ public class PostService {
         ArchiveSummary sharedArchive = archive == null ? null
                 : archiveMapper.toSummary(archive, (int) archiveItemRepository.countByArchive(archive), viewerId);
 
-        return postMapper.toDetail(post, regions, thumbnailUrl(archive, tripPlaces),
-                likedByMe(post, viewerId), sharedCourse, sharedArchive);
+        // 게시물로 공개된 사진이라 찍은 곳의 좌표는 내보내지 않는다(아카이브 공개와 같은 이유)
+        List<MediaResponse> media = postMediaRepository.findByPostOrderBySortOrderAsc(post).stream()
+                .map(item -> mediaMapper.toResponse(item.getMedia()).withoutLocation())
+                .toList();
+        String thumbnailUrl = media.isEmpty() ? thumbnailUrl(archive, tripPlaces) : previewUrl(media.get(0));
+
+        return postMapper.toDetail(post, regions, thumbnailUrl,
+                likedByMe(post, viewerId), sharedCourse, sharedArchive, media);
     }
 
     /**
@@ -379,7 +400,11 @@ public class PostService {
         List<Region> regions = postRegionRepository.findByPost(post).stream()
                 .map(PostRegion::getRegion).toList();
 
-        return postMapper.toSummary(post, regions, thumbnailUrl(archive, tripPlaces), likedByMe(post, viewerId));
+        String thumbnailUrl = postMediaRepository.findFirstByPostOrderBySortOrderAsc(post)
+                .map(first -> previewUrl(mediaMapper.toResponse(first.getMedia())))
+                .orElseGet(() -> thumbnailUrl(archive, tripPlaces));
+
+        return postMapper.toSummary(post, regions, thumbnailUrl, likedByMe(post, viewerId));
     }
 
     private boolean likedByMe(Post post, Long viewerId) {
@@ -390,7 +415,10 @@ public class PostService {
         return archiveRepository.findByTrip_Id(trip.getId()).map(Archive::getId).orElse(null);
     }
 
-    /** 공유한 아카이브의 대표 사진, 없으면 코스 첫 장소의 이미지. */
+    /**
+     * 게시물에 붙인 사진이 없을 때의 썸네일 — 공유한 아카이브의 대표 사진, 없으면 코스 첫 장소의 이미지.
+     * 붙인 사진이 있으면 그 첫 장이 먼저다(ADR-080).
+     */
     private String thumbnailUrl(Archive archive, List<TripPlace> tripPlaces) {
         if (archive != null) {
             String coverImageUrl = archiveCoverImageUrl(archive);
@@ -406,7 +434,38 @@ public class PostService {
         if (cover == null) {
             return null;
         }
-        MediaResponse media = mediaMapper.toResponse(cover.getMedia());
+        return previewUrl(mediaMapper.toResponse(cover.getMedia()));
+    }
+
+    /** 썸네일이 있으면 썸네일, 없으면 원본 ({@code TripMapper.thumbnailUrl()}과 같은 우선순위). */
+    private static String previewUrl(MediaResponse media) {
         return media.thumbnailUrl() != null ? media.thumbnailUrl() : media.url();
+    }
+
+    /**
+     * 게시물에 붙일 사진을 확인한다(ADR-080). 내가 올려 {@code READY}가 된 것만 받고, 아니면
+     * {@code MEDIA_NOT_FOUND}다 — 타임캡슐과 같이 남의 미디어라는 걸 따로 알리지 않는다.
+     * 영상은 받지 않는다({@code INVALID_MEDIA_FORMAT}). 중복은 하나로 본다
+     * ({@code PostMedia}가 복합키라서, {@code TimeCapsuleService.resolveMedia()}와 같은 이유).
+     */
+    private List<Media> resolvePhotos(Long userId, List<Long> mediaIds) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> distinctIds = mediaIds.stream().distinct().toList();
+        Map<Long, Media> byId = mediaRepository.findAllById(distinctIds).stream()
+                .collect(Collectors.toMap(Media::getId, m -> m));
+        List<Media> photos = new ArrayList<>();
+        for (Long mediaId : distinctIds) {
+            Media found = byId.get(mediaId);
+            if (found == null || !found.isReady() || !found.isUploadedBy(userId)) {
+                throw new BusinessException(ErrorCode.MEDIA_NOT_FOUND);
+            }
+            if (found.getType() != MediaType.IMAGE) {
+                throw new BusinessException(ErrorCode.INVALID_MEDIA_FORMAT);
+            }
+            photos.add(found);
+        }
+        return photos;
     }
 }

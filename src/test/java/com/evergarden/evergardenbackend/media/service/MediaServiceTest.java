@@ -15,6 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.evergarden.evergardenbackend.archive.repository.ArchiveItemRepository;
+import com.evergarden.evergardenbackend.community.repository.PostMediaRepository;
 import com.evergarden.evergardenbackend.global.exception.BusinessException;
 import com.evergarden.evergardenbackend.global.exception.ErrorCode;
 import com.evergarden.evergardenbackend.media.config.StorageProperties;
@@ -62,6 +63,7 @@ class MediaServiceTest {
     private final MediaStorageService storageService = mock(MediaStorageService.class);
     private final ArchiveItemRepository archiveItemRepository = mock(ArchiveItemRepository.class);
     private final TimeCapsuleMediaRepository timeCapsuleMediaRepository = mock(TimeCapsuleMediaRepository.class);
+    private final PostMediaRepository postMediaRepository = mock(PostMediaRepository.class);
 
     private final StorageProperties storageProperties = new StorageProperties(
             new StorageProperties.S3("bucket", "ap-northeast-2", 10, 60),
@@ -71,7 +73,7 @@ class MediaServiceTest {
             mediaRepository, userRepository,
             new ContentTypePolicy(storageProperties), new MediaKeyGenerator(), storageService,
             new ExifReader(), new ThumbnailGenerator(), storageProperties, new MediaMapper(storageService),
-            archiveItemRepository, timeCapsuleMediaRepository);
+            archiveItemRepository, timeCapsuleMediaRepository, postMediaRepository);
 
     private final AtomicLong nextId = new AtomicLong(100);
 

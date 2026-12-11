@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 public interface MediaRepository extends JpaRepository<Media, Long> {
 
     /**
-     * 아무 데서도 쓰지 않는 미디어 id(ADR-078). 아카이브 · 타임캡슐 · 프로필 사진
+     * 아무 데서도 쓰지 않는 미디어 id(ADR-078). 아카이브 · 타임캡슐 · 게시물 · 프로필 사진
      * 어디에도 걸려 있지 않고, 만든 지 {@code graceHours}시간이 지난 것만 고른다.
      * 완료 처리하지 않은 PENDING도 포함한다 — 업로드가 끊긴 채 버려진 것이다.
      *
@@ -22,6 +22,7 @@ public interface MediaRepository extends JpaRepository<Media, Long> {
             WHERE m.created_at < now() - make_interval(hours => :graceHours)
               AND NOT EXISTS (SELECT 1 FROM archive_items ai WHERE ai.media_id = m.id)
               AND NOT EXISTS (SELECT 1 FROM time_capsule_media tcm WHERE tcm.media_id = m.id)
+              AND NOT EXISTS (SELECT 1 FROM post_media pm WHERE pm.media_id = m.id)
               AND NOT EXISTS (SELECT 1 FROM users u WHERE u.profile_media_id = m.id)
             ORDER BY m.id
             LIMIT :limit

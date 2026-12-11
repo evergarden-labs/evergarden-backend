@@ -2,7 +2,7 @@
 
 > 최종 수정 2026-12-06 · 근거 문서 5종 중 하나
 >
-> 테이블 26개. 모든 테이블은 `created_at`·`updated_at`을 가지며 아래 표에서는 생략했습니다
+> 테이블 27개. 모든 테이블은 `created_at`·`updated_at`을 가지며 아래 표에서는 생략했습니다
 > (`post_likes`처럼 수정될 일이 없는 테이블은 `created_at`만).
 >
 > 설계 근거는 `docs/decisions.md`(ADR)에 있습니다. 각 컬럼의 비고에 ADR 번호를 달았습니다.
@@ -273,6 +273,15 @@
 | `post_id` | BIGINT | PK,FK | N | → posts |
 | `region_code` | VARCHAR(10) | PK,FK | N | → regions |
 | `source` | VARCHAR(10) |  | N | COURSE(자동 추출) / MANUAL(작성자 선택) (ADR-003) |
+
+## `post_media` · 게시물에 붙인 사진
+
+| 컬럼 | 타입 | 키 | NULL | 비고 |
+|---|---|---|---|---|
+| `post_id` | BIGINT | PK,FK | N | → posts. ON DELETE CASCADE |
+| `media_id` | BIGINT | PK,FK | N | → media. 사진만, 게시물당 최대 10장 (ADR-080) |
+| `sort_order` | SMALLINT |  | N | 1부터. 첫 장이 피드 썸네일 |
+| `INDEX(media_id)` | — | IDX |  | 미디어 삭제 · 정리에서 사용 여부 확인 |
 
 ## `post_likes` · 좋아요
 
